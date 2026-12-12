@@ -5,7 +5,7 @@ import { clearSessionCredentials,isSessionChanging } from '../api/client';
 const authEventKey='celkon-dashboard-auth-event';
 const logoutMarker='celkon-dashboard-signed-out';
 export function AuthGate({children}) {
-  const [user,setUser]=useState(null),[sessionInfo,setSessionInfo]=useState(null),[,setChecking]=useState(true),[error,setError]=useState('');
+  const [user,setUser]=useState(null),[sessionInfo,setSessionInfo]=useState(null),[,setChecking]=useState(true),[,setError]=useState('');
   const revision=useRef(0),lastReport=useRef(0),signedOut=useRef(false);
   function logoutRemembered(){try{return signedOut.current||localStorage.getItem(logoutMarker)==='true'}catch{return signedOut.current}}
   function rememberLogout(){signedOut.current=true;try{localStorage.setItem(logoutMarker,'true')}catch{}}
@@ -70,5 +70,5 @@ export function AuthGate({children}) {
   }
   async function signOutAll() {await endAllSessions();rememberLogout();clearLogin('All sessions signed out.');broadcastLogout()}
   async function changePassword(currentPassword,newPassword) {await updatePassword(currentPassword,newPassword);rememberLogout();clearLogin('Password changed. Sign in again.');broadcastLogout()}
-  return <AuthContext.Provider value={{user,sessionInfo,signOut,signOutAll,changePassword}}>{!user && <div role="status" className="relative z-[60] border-b border-line bg-surface px-4 py-3 text-center text-xs text-muted">Dashboard access is open. Live data requires an existing authorized backend session.{error && ' The data connection is currently unavailable.'}</div>}{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{user,sessionInfo,signOut,signOutAll,changePassword}}>{children}</AuthContext.Provider>;
 }
