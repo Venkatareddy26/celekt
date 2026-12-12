@@ -1,4 +1,5 @@
 export function pipelineStatus(connection, summary, now, historyError,daily,dailyError) {
+	if(connection==='demo')return {label:'Demo data',notices:[]};
 	const snapshot = summary?.snapshot;
 	const notices = [];
 	let label;

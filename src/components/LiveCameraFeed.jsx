@@ -4,7 +4,12 @@ import { useAnalytics } from '../hooks/useAnalytics'
 import { apiRequest } from '../api/client'
 import { cn } from '../utils/utils'
 
-export function LiveFeed({paused=false,onTogglePause,className,controls=false}) {
+export function LiveFeed(props) {
+  const {isDemo}=useAnalytics();
+  if(isDemo)return <div className={cn('flex aspect-video items-center justify-center rounded-[14px] border border-line bg-surface-2 p-8 text-center text-sm text-muted',props.className)}>Demo preview · no live camera connected</div>;
+  return <ConnectedLiveFeed {...props}/>;
+}
+function ConnectedLiveFeed({paused=false,onTogglePause,className,controls=false}) {
   const {selection}=useAnalytics(),videoRef=useRef(null),player=useRef(null),pausedValue=useRef(paused)
   const [attempt,setAttempt]=useState(0),[status,setStatus]=useState('connecting')
   useEffect(()=>{

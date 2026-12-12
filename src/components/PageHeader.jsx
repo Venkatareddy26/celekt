@@ -1,7 +1,7 @@
 import { cn } from "../utils/utils";
 import { useAnalytics } from "../hooks/useAnalytics";
 export function PageHeader({ title, description, eyebrow, actions, className }) {
-	const { summary, daily, connection, now } = useAnalytics();
+	const { summary, daily, connection, now, isDemo } = useAnalytics();
 	const observed = daily?.last_updated_at || summary?.snapshot?.observed_at;
 	const asOf = observed ? new Intl.DateTimeFormat("en-IN", {
 		hour: "numeric",
@@ -20,7 +20,7 @@ export function PageHeader({ title, description, eyebrow, actions, className }) 
         <div className="mb-2 flex items-center gap-2.5">
           {eyebrow ?? <>
               <span className={connection === "connected" ? "live-dot" : "h-1.5 w-1.5 rounded-full bg-faint"} />
-              <span className="label text-[10px]">{daily?.period?.current === false ? "History" : "Live"} · last updated {asOf}</span>
+              <span className="label text-[10px]">{isDemo ? "Demo" : daily?.period?.current === false ? "History" : "Live"} · last updated {asOf}</span>
               <span className="h-2.5 w-px bg-line-strong" />
               <span className="label text-[10px]">{date}</span>
             </>}
