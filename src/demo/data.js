@@ -6,19 +6,20 @@ function metrics(row) {
   return { completed:row.completed,stay_count:row.stay,bounce_count:row.bounce,stay_percentage:rate(row.stay,row.completed),bounce_percentage:rate(row.bounce,row.completed),converted:row.converted,non_converted:row.non_converted,conversion_percentage:rate(row.converted,row.completed),average_visit_duration_seconds:row.completed?row.duration_seconds/row.completed:null,duration_sample_groups:row.completed,gender:{male:row.male,female:row.female,unknown:row.unknown,male_percentage:rate(row.male,total),female_percentage:rate(row.female,total),unknown_percentage:rate(row.unknown,total)} };
 }
 export function demoReport({from,to,camera='CAM-01',now=Date.now()}) {
-  const today=todayIST(now),current=to===today,minutes=new Date(now+19800000).getUTCHours()*60+new Date(now+19800000).getUTCMinutes();
+  const today=todayIST(now),current=to===today;
   const daily=[],hourly=[],points=[];
   for(let time=Date.parse(from+'T00:00:00Z');time<=Date.parse(to+'T00:00:00Z');time+=86400000){
     const date=new Date(time).toISOString().slice(0,10),seed=Math.floor(time/86400000)+(camera==='CAM-02'?17:0),isToday=date===today;
-    const progress=isToday?Math.min(1,Math.max(0,(minutes-600)/720)):1;
-    const group_in=Math.floor((74+seed%69)*progress),walk_in=Math.floor(group_in*1.8);
-    const group_out=isToday&&minutes<1320?Math.floor(group_in*.73):group_in,walk_out=group_in?Math.floor(walk_in*group_out/group_in):0;
+    // Illustrative demo snapshots stay populated at any clock time. Only live
+    // backend analytics follow actual opening times and midnight resets.
+    const group_in=74+seed%69,walk_in=Math.floor(group_in*1.8);
+    const group_out=isToday?Math.floor(group_in*.73):group_in,walk_out=group_in?Math.floor(walk_in*group_out/group_in):0;
     const stay=Math.floor(group_out*.64),bounce=group_out-stay,converted=Math.floor(group_out*.38),male=Math.floor(walk_in*.51),female=Math.floor(walk_in*.45);
     const row={date,group_in,group_out,walk_in,walk_out,live_occupancy:walk_in-walk_out,completed:group_out,stay,bounce,converted,non_converted:group_out-converted,male,female,unknown:walk_in-male-female,duration_seconds:stay*680+bounce*165};
-    const opened=!isToday||minutes>=600,closed=!isToday||minutes>=1320;
+    const opened=true,closed=!isToday;
     row.store_timings={date,scheduled_open:iso(date,10),scheduled_close:iso(date,22),opened_at:opened?iso(date,10):null,closed_at:closed?iso(date,22):null,late_opening_minutes:opened?0:null,early_closing_minutes:closed?0:null};
     row.metrics=metrics(row);daily.push(row);
-    const hours=isToday?Math.max(0,Math.min(12,Math.floor((minutes-600)/60)+1)):12;
+    const hours=12;
     const weights=Array.from({length:hours},(_,i)=>[3,5,7,10,12,14,13,11,9,7,5,4][i]),weight=weights.reduce((sum,n)=>sum+n,0);
     let cumulative=0,previous={group_in:0,group_out:0,walk_in:0,walk_out:0};
     for(let index=0;index<hours;index++){
