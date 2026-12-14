@@ -45,3 +45,12 @@ test('midnight and date presets never empty the demo, and reload preserves sampl
   }
  }
 });
+test('client presentation keeps identical Today counts across different calendar dates',()=>{
+ const snapshots=['2026-12-14T09:00:00+05:30','2026-12-15T15:00:00+05:30'].map(timestamp=>{
+  const clock=Date.parse(timestamp);
+  return demoReport({...selectedDates({preset:'today'},clock),now:clock}).customer_analytics;
+ });
+ assert.deepEqual(snapshots[0].counts,snapshots[1].counts);
+ assert.deepEqual(snapshots[0].groups,snapshots[1].groups);
+ assert.deepEqual(snapshots[0].gender,snapshots[1].gender);
+});

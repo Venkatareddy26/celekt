@@ -9,7 +9,8 @@ export function demoReport({from,to,camera='CAM-01',now=Date.now()}) {
   const today=todayIST(now),current=to===today;
   const daily=[],hourly=[],points=[];
   for(let time=Date.parse(from+'T00:00:00Z');time<=Date.parse(to+'T00:00:00Z');time+=86400000){
-    const date=new Date(time).toISOString().slice(0,10),seed=Math.floor(time/86400000)+(camera==='CAM-02'?17:0),isToday=date===today;
+    const date=new Date(time).toISOString().slice(0,10),isToday=date===today;
+    const seed=(isToday?20801:Math.floor(time/86400000))+(camera==='CAM-02'?17:0);
     // Illustrative demo snapshots stay populated at any clock time. Only live
     // backend analytics follow actual opening times and midnight resets.
     const group_in=74+seed%69,walk_in=Math.floor(group_in*1.8);
