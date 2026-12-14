@@ -1,5 +1,5 @@
 export const store = {
-	name: "Celkon",
+	name: "Celekt",
 	descriptor: "Store Intelligence",
 	locality: "Madhapur",
 	city: "Hyderabad",

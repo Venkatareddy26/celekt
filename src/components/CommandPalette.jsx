@@ -125,7 +125,7 @@ export function CommandPalette({ open, onClose, onNavigate }) {
               to select
             </span>
           </div>
-          <span className="font-mono text-[8px] uppercase tracking-[0.1em] text-faint">Celkon intelligence</span>
+          <span className="font-mono text-[8px] uppercase tracking-[0.1em] text-faint">Celekt intelligence</span>
         </div>
       </div>
     </div>;

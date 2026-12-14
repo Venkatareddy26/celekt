@@ -2,7 +2,7 @@ import { useId } from "react";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { cn, sparkArea, sparkPath } from "../utils/utils";
 /* ---------------------------------- Brand --------------------------------- */
-export function CelkonMark({ size = 34 }) {
+export function CelektMark({ size = 34 }) {
 	return <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
       <rect width="40" height="40" rx="11" fill="#D24E26" />
       <path d="M27.5 13.5A10 10 0 1 0 28 26.5" stroke="#FFF8F1" strokeWidth="4.2" strokeLinecap="round" />

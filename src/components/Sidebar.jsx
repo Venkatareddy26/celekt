@@ -1,5 +1,5 @@
 import { ChevronRight, MoreHorizontal, X } from "lucide-react";
-import { CelkonMark, Avatar } from "./ui";
+import { CelektMark, Avatar } from "./ui";
 import { allPages, navGroups } from "../routes/navigation";
 import { store } from "../utils/data";
 import { cn } from "../utils/utils";
@@ -13,10 +13,10 @@ export function Sidebar({ active, onNavigate, open, onClose }) {
         <div className="px-5 pb-5 pt-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <CelkonMark size={32} />
+              <CelektMark size={32} />
               <div>
                 <div className="text-[12px] font-semibold uppercase leading-none tracking-[0.26em] text-[#faf7f0]">
-                  Celkon
+                  Celekt
                 </div>
                 <div className="mt-[5px] font-mono text-[7.5px] uppercase leading-none tracking-[0.19em] text-[#7f7868]">
                   Store intelligence

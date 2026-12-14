@@ -32,7 +32,7 @@ export function DashboardLayout() {
 	}, []);
 	useEffect(() => {
 		const active = allPages.find((item) => item.key === page) ?? allPages[0];
-		document.title = `${active.label} · Celkon Store Intelligence`;
+		document.title = `${active.label} · Celekt Store Intelligence`;
 		window.scrollTo({
 			top: 0,
 			behavior: "smooth"

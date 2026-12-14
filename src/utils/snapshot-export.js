@@ -8,7 +8,7 @@ export function exportDailyFootfallCsv(report, selection) {
       gender.male, gender.female, gender.unknown, gender.male_percentage, gender.female_percentage, gender.unknown_percentage,
       t?.opened_at, t?.closed_at, t?.late_opening_minutes, t?.early_closing_minutes, report.policy?.employees_excluded];
   });
-  downloadCsv(`celkon-${selection.camera}-${report.period.from_date}-to-${report.period.to_date}-customer-report.csv`, [
+  downloadCsv(`celekt-${selection.camera}-${report.period.from_date}-to-${report.period.to_date}-customer-report.csv`, [
     'Date', 'Store', 'Camera', 'Group IN', 'Group OUT', 'Walk-IN', 'Walk-OUT', 'Occupancy at period end', 'Converted groups', 'Non-converted groups', 'Conversion %',
     'Stay count (groups)', 'Stay %', 'Bounce count (groups)', 'Bounce %', 'Average group visit duration (seconds)', 'Male', 'Female', 'Unknown', 'Male %', 'Female %', 'Unknown %',
     'Opening time (UTC)', 'Closing time (UTC)', 'Late opening (minutes)', 'Early closing (minutes)', 'Employees and guards excluded'
