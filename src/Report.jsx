@@ -1,10 +1,16 @@
-import React,{useMemo} from 'react';
+import React,{useMemo,useState,useEffect} from 'react';
 import {OFF_OPEN, OFF_CLOSE} from './config';
 import {fmtD, tLab, N, P, pf} from './utils';
 import {Card, Section} from './ui';
+import {demoActivity} from './report-events';
 
 /* ---------- table ---------- */
 export function Report({cur,range}){
+  const [view,setView]=useState('daily'),[page,setPage]=useState(0);
+  const activity=useMemo(()=>demoActivity(cur.days),[cur]);
+  useEffect(()=>setPage(0),[cur]);
+  const size=50,pages=Math.max(1,Math.ceil(activity.length/size)),currentPage=Math.min(page,pages-1);
+  const visible=activity.slice(currentPage*size,(currentPage+1)*size);
   const {hdr,rows,foot,csv}=useMemo(()=>{
     const hdr=['Date','Group IN','Group OUT','Walk-IN','Walk-OUT','Individual Stay %','Individual Bounce %','Individual Conversion %','Male %','Female %'].concat(['Opened','Closed']);
     const mk=(lab,o,ex=[])=>[lab,N(o.gin),N(o.gout),N(o.win),N(o.wout),pf(P(o.stay,o.matched)),pf(P(o.bounce,o.matched)),pf(P(o.conv,o.wout)),pf(P(o.male,o.male+o.female)),pf(P(o.female,o.male+o.female))].concat(ex);
@@ -17,14 +23,22 @@ export function Report({cur,range}){
   const custom=range==='custom',single=dates.length===1;
   const period=single?fmtD(dates[0],{day:'numeric',month:'short',year:'numeric'}):fmtD(dates[0],{day:'numeric',month:'short',year:'numeric'})+' to '+fmtD(dates[dates.length-1],{day:'numeric',month:'short',year:'numeric'});
   const download=()=>{
-    const filename=`celekt-${custom?'custom-date-report':'daily-report'}-${dates[0]}${single?'':`-to-${dates[dates.length-1]}`}.csv`;
-    const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8;'}));
+    const activityCsv=[['Date','Time (IST)','Timestamp (ISO 8601)','Direction','People','Daily Walk-IN','Daily Walk-OUT','Data source'],...activity.map(e=>[e.date,e.time,e.timestamp,e.direction,1,e.entered,e.exited,'Simulated demo timestamps'])].map(row=>row.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+    const filename=`celekt-${view==='activity'?'demo-activity-timestamps':custom?'custom-date-report':'daily-report'}-${dates[0]}${single?'':`-to-${dates[dates.length-1]}`}.csv`;
+    const url=URL.createObjectURL(new Blob(['\uFEFF',view==='daily'?csv:activityCsv],{type:'text/csv;charset=utf-8;'}));
     const link=document.createElement('a');
     link.href=url;link.download=filename;
     document.body.appendChild(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   return <Section id="sec-report" title={custom?'Custom date report':'Daily report'} sub={<button type="button" className="btn ghost" onClick={download}>Download CSV</button>}>
-    <Card i={0} style={{padding:14}}><p className="note" style={{marginBottom:14}}>{period} · One row per day. Use the date filters above to choose a day or custom date range.</p><div className="tw"><table aria-label={custom?'Custom date report':'Daily report'}><thead><tr>{hdr.map(h=><th key={h}>{h}</th>)}</tr></thead>
-      <tbody>{rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody><tfoot><tr>{foot.map((c,j)=><td key={j}>{c}</td>)}</tr></tfoot></table></div></Card></Section>;
+    <Card i={0} style={{padding:14}}>
+      <div className="seg" role="group" aria-label="Report view" style={{marginBottom:14,display:'inline-flex'}}>{[['daily','Daily totals'],['activity','Entry / exit timestamps']].map(([key,label])=><button key={key} type="button" aria-pressed={view===key} onClick={()=>{setView(key);setPage(0);}}>{label}</button>)}</div>
+      <p className="note" style={{marginBottom:14}}>{period} · {view==='daily'?'One row per day.':'All individual entries and exits, with times in IST.'} Use the date filters above to choose a day or custom date range.</p>{view==='daily'?<div className="tw"><table aria-label={custom?'Custom date report':'Daily report'}><thead><tr>{hdr.map(h=><th key={h}>{h}</th>)}</tr></thead>
+      <tbody>{rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody><tfoot><tr>{foot.map((c,j)=><td key={j}>{c}</td>)}</tr></tfoot></table></div>:<>
+        <p className="note" role="status" style={{marginBottom:14}}>Demo activity log: timestamps are simulated from hourly totals, not recorded camera events.</p>
+        <div className="tw"><table aria-label="Entry and exit timestamps"><thead><tr>{['Date','Time (IST)','Timestamp','Activity','People','Daily Walk-IN','Daily Walk-OUT'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+          <tbody>{visible.map(e=><tr key={e.id}><td>{fmtD(e.date,{day:'numeric',month:'short',year:'numeric'})}</td><td>{e.time}</td><td>{e.timestamp}</td><td>{e.direction==='IN'?'Walk-IN':'Walk-OUT'}</td><td>1</td><td>{N(e.entered)}</td><td>{N(e.exited)}</td></tr>)}</tbody></table></div>
+        <div style={{display:'flex',gap:12,alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',marginTop:14}}><span className="note">{N(activity.length)} events · Page {currentPage+1} of {pages}</span><div style={{display:'flex',gap:8}}><button type="button" className="btn ghost" disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>Previous</button><button type="button" className="btn ghost" disabled={currentPage>=pages-1} onClick={()=>setPage(currentPage+1)}>Next</button></div></div>
+      </>}</Card></Section>;
 }
