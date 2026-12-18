@@ -1,5 +1,6 @@
 import {OPEN_H, NH, OFF_OPEN, OFF_CLOSE, STORES} from './config';
 import {TODAY, NOWH, addD, dow, span} from './utils';
+import {demoAttendance} from './attendance';
 
 /* ---------- seeded sample data ---------- */
 export function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
@@ -37,7 +38,9 @@ export function dayData(store,date,cut){
   t.bagEntry=Math.min(t.wout-t.conv,Math.round(t.wout*.04));t.quick=Math.round(t.conv*.18);t.peak=peak;t.inside=rows[rows.length-1].inside;
   const late=R()<.12,early=R()<.08;
   const od=late?12+Math.floor(R()*28):Math.floor(R()*14)-6,cd=early?-(15+Math.floor(R()*30)):Math.floor(R()*16)-5;
-  return cache[key]={date,hours:rows,tot:t,open:OFF_OPEN+od,close:complete?OFF_CLOSE+cd:null,oM:R()<.9?'Brightness':'Person detect',cM:R()<.9?'Brightness':'Person detect'};
+  const closing=complete?OFF_CLOSE+cd:null;
+  const attendance=demoAttendance(store,date,OFF_OPEN+od,closing,complete?closing:cut*60+30);
+  return cache[key]={date,hours:rows,tot:t,attendance,open:attendance.openMinute,close:attendance.closeMinute,oM:'First employee check-in',cM:'Last employee clock-out'};
 }
 export const KEYS=['gin','gout','win','wout','matched','bounce','stay','conv','male','female','child','unknown'];
 export function agg(store,dates,cutToday=true){
