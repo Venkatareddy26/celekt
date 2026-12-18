@@ -89,14 +89,14 @@ export function App({user,onLogout}){
       </header>
       {range==='custom'&&<div className="custom rise"><label>From<input type="date" value={cf} min={addD(TODAY,-365)} max={TODAY} onChange={e=>setCf(e.target.value)}/></label><label>To<input type="date" value={ct} min={addD(TODAY,-365)} max={TODAY} onChange={e=>setCt(e.target.value)}/></label><button className="btn" onClick={apply}>Apply</button><span className="err" role="alert">{cerr}</span></div>}
 
-      <Section id="sec-overview" title="Customer footfall" sub="Groups are the main count. A group is people who entered together.">
-        <div className="grid">{[['Group IN','gin','var(--c1)',true,'a'],['Group OUT','gout','var(--c2)',false,'b']].map(([n,k,c,gu,cl],i)=>
+      <Section id="sec-overview" title="Customer footfall" sub="Walk-IN and Walk-OUT count individual people. Group counts are shown separately below.">
+        <div className="grid">{[['Walk-IN','win','var(--c1)',true,'a'],['Walk-OUT','wout','var(--c2)',false,'b']].map(([n,k,c,gu,cl],i)=>
           <Card key={k} cls={'hero s6 '+cl} i={i}><div className="lab"><i style={{background:c}}/>{n}</div><div className="num"><Num v={t[k]}/></div>
-            <div className="meta"><Delta cur={t[k]} prev={pt[k]} goodUp={gu} neutral={k==='gout'} lab={lab}/></div><Spark key={aKey+k} vals={S(k)} color={c}/></Card>)}</div>
-        <div className="subhead">Individual counts</div>
+            <div className="meta"><Delta cur={t[k]} prev={pt[k]} goodUp={gu} neutral={k==='wout'} lab={lab}/></div><Spark key={aKey+k} vals={S(k)} color={c}/></Card>)}</div>
+        <div className="subhead">Group counts and occupancy</div>
         <div className="grid">
-          <Card cls="kpi s3" i={2}><div className="lab">Walk-IN</div><div className="num"><Num v={t.win}/></div><div className="meta"><Delta cur={t.win} prev={pt.win} lab={lab}/></div></Card>
-          <Card cls="kpi s3" i={3}><div className="lab">Walk-OUT</div><div className="num"><Num v={t.wout}/></div><div className="meta"><Delta cur={t.wout} prev={pt.wout} neutral lab={lab}/></div></Card>
+          <Card cls="kpi s3" i={2}><div className="lab">Group IN</div><div className="num"><Num v={t.gin}/></div><div className="meta"><Delta cur={t.gin} prev={pt.gin} lab={lab}/></div></Card>
+          <Card cls="kpi s3" i={3}><div className="lab">Group OUT</div><div className="num"><Num v={t.gout}/></div><div className="meta"><Delta cur={t.gout} prev={pt.gout} neutral lab={lab}/></div></Card>
           <Card cls="kpi s3" i={4}><div className="lab">{isToday?'Inside now':'Peak occupancy'}</div><div className="num"><Num v={isToday?cur.inside:cur.peak}/></div><div className="meta">{isToday?'People currently in store':'Most people in store at once'}</div></Card>
           <Card cls="kpi s3" i={5}><div className="lab">Avg group size</div><div className="num"><Num v={t.win/Math.max(1,t.gin)} fmt={v=>v.toFixed(2)}/></div><div className="meta">{N(t.win)} people in {N(t.gin)} groups</div></Card>
         </div>
