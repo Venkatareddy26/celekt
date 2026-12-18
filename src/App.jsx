@@ -95,10 +95,9 @@ export function App({user,onLogout}){
             <div className="meta"><Delta cur={t[k]} prev={pt[k]} goodUp={gu} neutral={k==='wout'} lab={lab}/></div><Spark key={aKey+k} vals={S(k)} color={c}/></Card>)}</div>
         <div className="subhead">Group counts and occupancy</div>
         <div className="grid">
-          <Card cls="kpi s3" i={2}><div className="lab">Group IN</div><div className="num"><Num v={t.gin}/></div><div className="meta"><Delta cur={t.gin} prev={pt.gin} lab={lab}/></div></Card>
-          <Card cls="kpi s3" i={3}><div className="lab">Group OUT</div><div className="num"><Num v={t.gout}/></div><div className="meta"><Delta cur={t.gout} prev={pt.gout} neutral lab={lab}/></div></Card>
-          <Card cls="kpi s3" i={4}><div className="lab">{isToday?'Inside now':'Peak occupancy'}</div><div className="num"><Num v={isToday?cur.inside:cur.peak}/></div><div className="meta">{isToday?'People currently in store':'Most people in store at once'}</div></Card>
-          <Card cls="kpi s3" i={5}><div className="lab">Avg group size</div><div className="num"><Num v={t.win/Math.max(1,t.gin)} fmt={v=>v.toFixed(2)}/></div><div className="meta">{N(t.win)} people in {N(t.gin)} groups</div></Card>
+          <Card cls="kpi s4" i={2}><div className="lab">Group IN</div><div className="num"><Num v={t.gin}/></div><div className="meta"><Delta cur={t.gin} prev={pt.gin} lab={lab}/></div></Card>
+          <Card cls="kpi s4" i={3}><div className="lab">Group OUT</div><div className="num"><Num v={t.gout}/></div><div className="meta"><Delta cur={t.gout} prev={pt.gout} neutral lab={lab}/></div></Card>
+          <Card cls="kpi s4" i={4}><div className="lab">{isToday?'Inside now':'Peak occupancy'}</div><div className="num"><Num v={isToday?cur.inside:cur.peak}/></div><div className="meta">{isToday?'People currently in store':'Most people in store at once'}</div></Card>
         </div>
       </Section>
 
