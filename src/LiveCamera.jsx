@@ -18,21 +18,27 @@ export function LiveCamera(){
     u=(u||'').trim();const v=vRef.current,im=iRef.current;
     if(hlsRef.current){hlsRef.current.destroy();hlsRef.current=null}
     v.pause();v.removeAttribute('src');im.removeAttribute('src');L.current.det=[];setView('sim');
+    if(!u){try{localStorage.removeItem('celekt.cam')}catch{}setStatus(['DEMO FEED','demo']);setHelp([HELP0,false]);return}
+    const reject=message=>{try{localStorage.removeItem('celekt.cam')}catch{}setUrl('');setStatus(['DEMO FEED','demo']);setHelp([message,true])};
+    if(/^rtsps?:/i.test(u)){reject('This camera needs a server-side RTSP relay. Connect using its HTTPS HLS (.m3u8) URL.');return}
+    let source;
+    try{source=new URL(u,window.location.href)}catch{reject('Enter a valid HTTPS camera playback URL.');return}
+    if(!['http:','https:'].includes(source.protocol)||source.username||source.password){reject('Use a browser playback URL without an embedded username or password. Keep camera credentials on the relay server.');return}
+    if(window.location.protocol==='https:'&&source.protocol!=='https:'){reject('The hosted dashboard requires an HTTPS camera playback URL.');return}
+    u=source.href;
     try{localStorage.setItem('celekt.cam',u)}catch{}
-    if(!u){setStatus(['DEMO FEED','demo']);setHelp([HELP0,false]);return}
-    if(/^rtsp:/i.test(u)){setStatus(['DEMO FEED','demo']);setHelp(['rtsp:// streams cannot play in a browser. Restream with go2rtc or MediaMTX and paste the resulting HLS (.m3u8) or MJPEG URL.',true]);return}
     const fail=()=>{setView('sim');setStatus(['STREAM ERROR','demo']);setHelp(['Could not load this stream. Check the URL, CORS headers and that it is https. Showing the demo feed instead.',true])};
     setStatus(['CONNECTING','demo']);
     if(/\.(mjpe?g)|mjpeg|\.jpg|snapshot/i.test(u)){setView('img');im.onerror=fail;im.onload=()=>{setStatus(['LIVE','on']);setHelp(['Connected (MJPEG).',false])};im.src=u;return}
     setView('video');v.onerror=fail;v.onplaying=()=>{setStatus(['LIVE','on']);setHelp(['Connected. Draw tracker boxes by calling CelektLive.setDetections([...]).',false])};
     if(/\.m3u8/i.test(u)){
-      if(window.Hls&&Hls.isSupported()){const h=new Hls({lowLatencyMode:true});hlsRef.current=h;h.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)fail()});h.loadSource(u);h.attachMedia(v)}
+      if(Hls.isSupported()){const h=new Hls({lowLatencyMode:true});hlsRef.current=h;h.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)fail()});h.loadSource(u);h.attachMedia(v)}
       else if(v.canPlayType('application/vnd.apple.mpegurl'))v.src=u;else return fail();
     }else v.src=u;
     v.play().catch(()=>{});
   },[]);
   useEffect(()=>{window.CelektLive={setStream,setDetections:d=>{L.current.det=d||[]},addEvent};
-    let saved='';try{saved=localStorage.getItem('celekt.cam')||''}catch{}const init=CAMERA_URL||saved;if(init){setUrl(init);setStream(init)}},[]);
+    let saved='';try{saved=localStorage.getItem('celekt.cam')||''}catch{}const init=CAMERA_URL||saved;if(init){setStream(init);try{const safe=new URL(init,window.location.href);if(['http:','https:'].includes(safe.protocol)&&!safe.username&&!safe.password&&(window.location.protocol!=='https:'||safe.protocol==='https:'))setUrl(safe.href)}catch{}}},[]);
   useEffect(()=>{
     const VW=960,VH=540,LINE=.62,GWl=48,GHl=27,sim=sRef.current,ov=oRef.current;sim.width=ov.width=VW;sim.height=ov.height=VH;
     const c=sim.getContext('2d'),o=ov.getContext('2d'),heat=new Float32Array(GWl*GHl),hc=document.createElement('canvas');hc.width=GWl;hc.height=GHl;
