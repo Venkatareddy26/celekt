@@ -1,4 +1,4 @@
-import React,{useState,useEffect,useMemo} from 'react';
+import React,{useState,useEffect,useMemo,useRef} from 'react';
 import LOGO from './assets/logo.png';
 import {STORES} from './config';
 import {TODAY, NOWH, ms, addD, fmtD, span, hLab, hShort, N, P, pf} from './utils';
@@ -20,6 +20,28 @@ export function App({user,onLogout}){
   const [theme,setTheme]=useState(()=>document.documentElement.dataset.theme||'light');
   const [store,setStore]=useState(0),[range,setRange]=useState('today'),[cust,setCust]=useState({from:addD(TODAY,-14),to:addD(TODAY,-1)}),[cf,setCf]=useState(addD(TODAY,-14)),[ct,setCt]=useState(addD(TODAY,-1)),[cerr,setCerr]=useState('');
   const [mode,setMode]=useState('g'),[active,setActive]=useState('sec-overview'),[tip,setTip]=useState(null);
+  const [navOpen,setNavOpen]=useState(false);
+  const menuRef=useRef(null),sidebarRef=useRef(null);
+  useEffect(()=>{
+    if(!navOpen)return;
+    const previousOverflow=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    sidebarRef.current?.querySelector('.side-close')?.focus();
+    const close=()=>setNavOpen(false);
+    const onKey=event=>{
+      if(event.key==='Escape'){event.preventDefault();close();}
+      if(event.key==='Tab'){
+        const buttons=[...sidebarRef.current.querySelectorAll('button')];
+        const first=buttons[0],last=buttons[buttons.length-1];
+        if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
+        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+      }
+    };
+    const desktop=window.matchMedia('(min-width:901px)');
+    const resize=()=>{if(desktop.matches)close();};
+    document.addEventListener('keydown',onKey);desktop.addEventListener('change',resize);
+    return()=>{document.body.style.overflow=previousOverflow;document.removeEventListener('keydown',onKey);desktop.removeEventListener('change',resize);menuRef.current?.focus();};
+  },[navOpen]);
   const tipApi=useMemo(()=>({show:(c,e)=>setTip({c,x:e.clientX,y:e.clientY}),hide:()=>setTip(null)}),[]);
   useEffect(()=>{const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&setActive(e.target.id)),{rootMargin:'-30% 0px -60% 0px'});
     NAV.forEach(n=>{const el=document.getElementById(n[2]);el&&io.observe(el)});return()=>io.disconnect()},[]);
@@ -46,14 +68,17 @@ export function App({user,onLogout}){
   const toggleTheme=()=>{const n=theme==='dark'?'light':'dark';document.documentElement.dataset.theme=n;setTheme(n)};
   const px=tip?(tip.x>innerWidth-290?{right:innerWidth-tip.x+14}:{left:tip.x+14}):null;
   return <TipCtx.Provider value={tipApi}><div className="app">
-    <aside className="side">
+    {navOpen&&<button type="button" className="nav-backdrop" aria-label="Close navigation overlay" tabIndex={-1} onClick={()=>setNavOpen(false)}/>}
+    <aside id="dashboard-sidebar" ref={sidebarRef} className={'side'+(navOpen?' is-open':'')} role={navOpen?'dialog':undefined} aria-modal={navOpen?true:undefined} aria-label="Dashboard navigation">
+      <button type="button" className="side-close" aria-label="Close navigation" onClick={()=>setNavOpen(false)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       <div className="brand"><img src={LOGO} alt="Celekt logo"/><div><b>Celekt</b><span>Store Analytics</span></div></div>
       <nav className="nav" aria-label="Sections"><div className="nav-l">Dashboard</div>
-        {NAV.map(([i,l,id])=><button key={id} className={active===id?'on':''} onClick={()=>document.getElementById(id).scrollIntoView({behavior:'smooth'})}><svg viewBox="0 0 24 24">{ICON[i]}</svg>{l}</button>)}</nav>
+        {NAV.map(([i,l,id])=><button key={id} className={active===id?'on':''} onClick={()=>{setNavOpen(false);document.getElementById(id)?.scrollIntoView({behavior:'smooth'});}}><svg viewBox="0 0 24 24">{ICON[i]}</svg>{l}</button>)}</nav>
       <div className="cam"><b><i className="pulse"/>Entrance camera</b>YOLO26n · ByteTrack · 9 FPS<br/>Sample data shown<div className="tagline">Best · Next · Latest</div></div>
     </aside>
     <main>
       <header className="top">
+        <button ref={menuRef} type="button" className="iconbtn mobile-menu" aria-label="Open navigation" aria-controls="dashboard-sidebar" aria-expanded={navOpen} onClick={()=>setNavOpen(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
         <div><h1>Store overview</h1><p>{rangeText}</p></div>
         <div className="ctrls">
           <select className="sel" aria-label="Store" value={store} onChange={e=>setStore(+e.target.value)}>{STORES.map((s,i)=><option key={i} value={i}>{s.n}</option>)}</select>
