@@ -12,8 +12,8 @@ export function Report({cur,range}){
   const size=50,pages=Math.max(1,Math.ceil(activity.length/size)),currentPage=Math.min(page,pages-1);
   const visible=activity.slice(currentPage*size,(currentPage+1)*size);
   const {hdr,rows,foot,csv}=useMemo(()=>{
-    const hdr=['Date','Group IN','Group OUT','Walk-IN','Walk-OUT','Individual Stay %','Individual Bounce %','Individual Conversion %','Male %','Female %'].concat(['Opened','Closed']);
-    const mk=(lab,o,ex=[])=>[lab,N(o.gin),N(o.gout),N(o.win),N(o.wout),pf(P(o.stay,o.matched)),pf(P(o.bounce,o.matched)),pf(P(o.conv,o.wout)),pf(P(o.male,o.male+o.female)),pf(P(o.female,o.male+o.female))].concat(ex);
+    const hdr=['Date','Walk-IN','Walk-OUT','Individual Stay %','Individual Bounce %','Individual Conversion %','Male %','Female %','Opened','Closed','Group IN','Group OUT'];
+    const mk=(lab,o,ex=[])=>[lab,N(o.win),N(o.wout),pf(P(o.stay,o.matched)),pf(P(o.bounce,o.matched)),pf(P(o.conv,o.wout)),pf(P(o.male,o.male+o.female)),pf(P(o.female,o.male+o.female))].concat(ex,[N(o.gin),N(o.gout)]);
     const rows=[...cur.days].sort((a,b)=>b.date.localeCompare(a.date)).map(d=>{const late=d.open-OFF_OPEN>10,early=d.close!=null&&OFF_CLOSE-d.close>10;
       return mk(fmtD(d.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'}),d.tot,[late?<span className="flag">{tLab(d.open)+' ▲'}</span>:tLab(d.open),d.close==null?<span className="empty">Open</span>:early?<span className="flag">{tLab(d.close)+' ▼'}</span>:tLab(d.close)])});
     const foot=mk('Total / rate',cur.t,['','']);
