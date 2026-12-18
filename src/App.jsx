@@ -19,7 +19,7 @@ export const RANGES=[['today','Today'],['yesterday','Yesterday'],['7','Last 7 Da
 export function App({user,onLogout}){
   const [theme,setTheme]=useState(()=>document.documentElement.dataset.theme||'light');
   const [store,setStore]=useState(0),[range,setRange]=useState('today'),[cust,setCust]=useState({from:addD(TODAY,-14),to:addD(TODAY,-1)}),[cf,setCf]=useState(addD(TODAY,-14)),[ct,setCt]=useState(addD(TODAY,-1)),[cerr,setCerr]=useState('');
-  const [mode,setMode]=useState('g'),[active,setActive]=useState('sec-overview'),[tip,setTip]=useState(null);
+  const [mode,setMode]=useState('i'),[active,setActive]=useState('sec-overview'),[tip,setTip]=useState(null);
   const [navOpen,setNavOpen]=useState(false);
   const menuRef=useRef(null),sidebarRef=useRef(null);
   useEffect(()=>{
@@ -48,7 +48,7 @@ export function App({user,onLogout}){
   const r=useMemo(()=>getRange(range,cust.from,cust.to),[range,cust]),single=r.dates.length===1,isToday=single&&r.from===TODAY&&NOWH<21;
   const cur=useMemo(()=>agg(store,r.dates),[store,r]);
   const {pt,prevConv}=useMemo(()=>{const len=r.dates.length,pTo=addD(r.from,-1),pFrom=addD(pTo,-len+1),pd=isToday?[addD(TODAY,-1)]:span(pFrom,pTo);
-    const days=pd.map(d=>dayData(store,d,isToday?NOWH:null)),pt={gin:0,gout:0,win:0,wout:0,conv:0};days.forEach(d=>{for(const k in pt)pt[k]+=d.tot[k]});return{pt,prevConv:P(pt.conv,pt.gout)}},[store,r,isToday]);
+    const days=pd.map(d=>dayData(store,d,isToday?NOWH:null)),pt={gin:0,gout:0,win:0,wout:0,conv:0};days.forEach(d=>{for(const k in pt)pt[k]+=d.tot[k]});return{pt,prevConv:P(pt.conv,pt.wout)}},[store,r,isToday]);
   const aKey=store+'|'+r.from+'|'+r.to+'|'+theme;
   const lab=single?(r.from===TODAY?'vs yesterday, same time':'vs previous day'):`vs previous ${r.dates.length} days`;
   const t=cur.t,nH=cur.days[0].hours.length;
@@ -56,10 +56,10 @@ export function App({user,onLogout}){
   const lbs=single?cur.hours.slice(0,nH).map(h=>hShort(h.h)):cur.days.map(d=>fmtD(d.date));
   const tips=single?cur.hours.slice(0,nH).map(h=>hLab(h.h)+' – '+hLab(h.h+1)):cur.days.map(d=>fmtD(d.date,{weekday:'short',day:'numeric',month:'short'}));
   const gi=mode==='g',kin=gi?'gin':'win',kout=gi?'gout':'wout';
-  const hrs=[...cur.hours].filter(h=>h.gin>0).sort((a,b)=>b.gin-a.gin).slice(0,5),top=hrs[0];
-  const stP=P(t.stay,t.matched),bP=100-stP,br=cur.hours.map(h=>P(h.bounce,h.matched)),avgB=P(t.bounce,t.matched);
+  const hrs=[...cur.hours].filter(h=>h.win>0).sort((a,b)=>b.win-a.win).slice(0,5),top=hrs[0];
+  const stP=P(t.stay,t.matched),bP=P(t.bounce,t.matched),br=cur.hours.map(h=>P(h.bounce,h.matched)),avgB=P(t.bounce,t.matched);
   const worst=cur.hours.filter(h=>h.matched>0).map(h=>({h:h.h,v:P(h.bounce,h.matched)})).sort((a,b)=>b.v-a.v)[0];
-  const cvP=P(t.conv,t.gout),wb=t.conv+t.bagEntry,cvS=single?cur.hours.slice(0,nH).map(h=>P(h.conv,h.gout)):cur.days.map(d=>P(d.tot.conv,d.tot.gout));
+  const cvP=P(t.conv,t.wout),wb=t.conv+t.bagEntry,cvS=single?cur.hours.slice(0,nH).map(h=>P(h.conv,h.wout)):cur.days.map(d=>P(d.tot.conv,d.tot.wout));
   const mf=t.male+t.female,tot=Math.max(1,t.win),gp=[['Male',t.male,'var(--c1)'],['Female',t.female,'var(--c2)'],['Child',t.child,'var(--c3)'],['Unknown',t.unknown,'var(--cn)']];
   const gs=single?cur.hours.slice(0,nH):cur.days.map(d=>d.tot),frac=k=>gs.map(g=>g.win?g[k]/g.win:0);
   const fm=useMemo(()=>floorModel(store+r.from+r.to),[store,r.from,r.to]);
@@ -116,37 +116,37 @@ export function App({user,onLogout}){
             <div style={{display:'flex',gap:14,alignItems:'center',flexWrap:'wrap'}}><div className="legend"><span><i style={{background:'var(--c1)'}}/>IN</span><span><i style={{background:'var(--c2)'}}/>OUT</span></div>
             <div className="seg sm">{[['g','Groups'],['i','Individuals']].map(([k,l])=><button key={k} aria-pressed={mode===k} onClick={()=>setMode(k)}>{l}</button>)}</div></div></div>
             <LineChart key={aKey+mode} labels={lbs} tips={tips} aria="Entries and exits" series={[{name:'IN',color:'var(--c1)',values:S(kin)},{name:'OUT',color:'var(--c2)',values:S(kout)}]}/></Card>
-          <Card cls="s4" i={1}><div className="ch"><div><h3>Busiest hours</h3><p>Group IN, top 5 hours</p></div></div>
-            <div className="rank">{hrs.map((h,i)=><div key={h.h+aKey} className="rk"><span>{hLab(h.h)}</span><div className="tr"><i className="growx" style={{width:h.gin/top.gin*100+'%',animationDelay:i*80+'ms'}}/></div><b>{N(h.gin)}</b></div>)}</div>
-            {top&&<Insight><b>{hLab(top.h)} to {hLab(top.h+1)}</b> is the busiest hour, with {P(top.gin,t.gin).toFixed(0)}% of all groups. Schedule floor staff around it.</Insight>}</Card>
-          <Card cls="s12" i={2}><div className="ch"><div><h3>Typical week</h3><p>Average Group IN by weekday and hour, last 28 full days</p></div></div><Heat key={store+theme} store={store}/></Card>
+          <Card cls="s4" i={1}><div className="ch"><div><h3>Busiest hours</h3><p>Individual entries, top 5 hours</p></div></div>
+            <div className="rank">{hrs.map((h,i)=><div key={h.h+aKey} className="rk"><span>{hLab(h.h)}</span><div className="tr"><i className="growx" style={{width:h.win/top.win*100+'%',animationDelay:i*80+'ms'}}/></div><b>{N(h.win)}</b></div>)}</div>
+            {top&&<Insight><b>{hLab(top.h)} to {hLab(top.h+1)}</b> is the busiest hour, with {P(top.win,t.win).toFixed(0)}% of all people entered. Schedule floor staff around it.</Insight>}</Card>
+          <Card cls="s12" i={2}><div className="ch"><div><h3>Typical week</h3><p>Average individual entries by weekday and hour, last 28 full days</p></div></div><Heat key={store+theme} store={store}/></Card>
         </div>
       </Section>
 
-      <Section id="sec-stay" title="Group stay and bounce" sub="Matched by body re-identification at exit. Stay is more than 5 minutes; bounce is 5 minutes or less.">
+      <Section id="sec-stay" title="Individual stay and bounce" sub="Each customer is matched to their own entry at exit. Stay is more than 5 minutes; bounce is 5 minutes or less.">
         <div className="grid">
-          <Card cls="s5" i={0}><div className="ch"><div><h3>Visit duration</h3><p>Group level, first member in to last member out</p></div></div>
+          <Card cls="s5" i={0}><div className="ch"><div><h3>Visit duration</h3><p>Individual level, each customer’s entry to their own exit</p></div></div>
             <div className="big2"><div><div className="n"><Num v={stP} fmt={pf}/></div><div className="l"><i className="sw" style={{background:'var(--c1)',margin:0}}/>Stay (&gt; 5 min)</div></div>
               <div><div className="n"><Num v={bP} fmt={pf}/></div><div className="l"><i className="sw" style={{background:'var(--c2)',margin:0}}/>Bounce (≤ 5 min)</div></div></div>
             <div className="stk" key={aKey}><i className="growx" style={{width:stP+'%',background:'var(--c1)'}}/><i className="growx" style={{width:bP+'%',background:'var(--c2)',animationDelay:'.15s'}}/></div>
-            <p className="note"><b>{N(t.matched)}</b> of {N(t.gout)} exited groups were matched to their entry. <b>{N(t.gout-t.matched)}</b> unmatched groups and staff are excluded. Quick purchases with a bag (<b>{N(t.quick)}</b>) count as converted, not bounce.</p></Card>
+            <p className="note"><b>{N(t.matched)}</b> of {N(t.wout)} exited customers were matched to their entry. <b>{N(t.wout-t.matched)}</b> unmatched customers are excluded from stay and bounce rates. Staff are excluded from customer analytics. A purchase does not change the duration rule: visits of 5 minutes or less remain bounce.</p></Card>
           <Card cls="s7" i={1}><div className="ch"><div><h3>Bounce rate by hour</h3><p>Peak-hour bounce can mean customers were not attended</p></div>
             <div className="legend"><span><i style={{background:'var(--c1)'}}/>Bounce %</span><span><i style={{background:'var(--c2)'}}/>Above average + 5 pts</span></div></div>
             <BarChart key={aKey} labels={cur.hours.map(h=>hShort(h.h))} values={br} fmt={v=>Math.round(v)+'%'} avg={avgB} hl={v=>v>avgB+5} max={60} aria="Bounce rate by hour"
-              tips={cur.hours.map((h,i)=><><div className="t">{hLab(h.h)} – {hLab(h.h+1)}</div><Row n="Bounce rate" v={pf(br[i])}/><Row n="Bounced groups" v={N(h.bounce)}/><Row n="Matched groups" v={N(h.matched)}/></>)}/>
+              tips={cur.hours.map((h,i)=><><div className="t">{hLab(h.h)} – {hLab(h.h+1)}</div><Row n="Bounce rate" v={pf(br[i])}/><Row n="Bounced customers" v={N(h.bounce)}/><Row n="Matched customers" v={N(h.matched)}/></>)}/>
             {worst&&<Insight>Bounce is highest at <b>{hLab(worst.h)}</b> ({Math.round(worst.v)}%), {Math.round(worst.v-avgB)} pts above the period average. Check whether customers were attended during this hour.</Insight>}</Card>
         </div>
       </Section>
 
-      <Section id="sec-conv" title="Conversion" sub="Groups leaving with a Celekt bag or box and no bag at entry, divided by groups that exited.">
+      <Section id="sec-conv" title="Conversion" sub="Individual customers leaving with a Celekt bag or box and none at entry, divided by individual customers who exited.">
         <div className="grid">
           <Card cls="s5" i={0}><div className="ch"><div><h3>Conversion funnel</h3><p>Camera-detected, validate against POS bills</p></div></div>
             <div style={{display:'flex',alignItems:'baseline',gap:10,marginBottom:10,flexWrap:'wrap'}}><span style={{fontSize:44,fontWeight:700,letterSpacing:'-.03em'}}><Num v={cvP} fmt={pf}/></span><Delta cur={cvP} prev={prevConv} lab={lab}/></div>
-            <div className="funnel" key={aKey}>{[['Groups exited',t.gout,'var(--c1)','#fff','Base for conversion'],['Left with a bag',wb,'#3fc3bb','#06201f','Celekt bag or box seen at exit'],['Carried one in',t.bagEntry,'#a6e3de','#06201f','Bag already at entry, excluded'],['Converted',t.conv,'#f7c027','#2a1f00','Bag at exit and none at entry']].map(([n,v,c,tc,s],i)=>
-              <div key={n} className="fn"><div>{n}<small>{s}</small></div><div className="bar2 growx" style={{width:Math.max(8,v/Math.max(1,t.gout)*100)+'%',background:c,color:tc,animationDelay:i*110+'ms'}}>{N(v)}</div></div>)}</div></Card>
-          <Card cls="s7" i={1}><div className="ch"><div><h3>{single?'Conversion by hour':'Conversion by day'}</h3><p>Converted groups ÷ exited groups</p></div></div>
+            <div className="funnel" key={aKey}>{[['Customers exited',t.wout,'var(--c1)','#fff','Base for conversion'],['Left with a bag',wb,'#3fc3bb','#06201f','Celekt bag or box seen at exit'],['Carried one in',t.bagEntry,'#a6e3de','#06201f','Bag already at entry, excluded'],['Converted',t.conv,'#f7c027','#2a1f00','Bag at exit and none at entry']].map(([n,v,c,tc,s],i)=>
+              <div key={n} className="fn"><div>{n}<small>{s}</small></div><div className="bar2 growx" style={{width:Math.max(8,v/Math.max(1,t.wout)*100)+'%',background:c,color:tc,animationDelay:i*110+'ms'}}>{N(v)}</div></div>)}</div></Card>
+          <Card cls="s7" i={1}><div className="ch"><div><h3>{single?'Conversion by hour':'Conversion by day'}</h3><p>Converted customers ÷ exited customers</p></div></div>
             <LineChart key={aKey} labels={lbs} tips={tips} h={230} fmt={v=>Math.round(v)+'%'} yMax={Math.max(40,Math.max(...cvS))} aria="Conversion rate" series={[{name:'Conversion',color:'var(--c1)',values:cvS}]}/>
-            <p className="note">Phones carried without a bag are missed by the camera. POS bills divided by groups remains the most accurate figure; use this as validation.</p></Card>
+            <p className="note">Camera-based purchase estimates can miss items carried without a bag. Validate each customer’s purchase outcome against linked POS data; a bill can cover more than one person.</p></Card>
         </div>
       </Section>
 

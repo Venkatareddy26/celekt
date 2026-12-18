@@ -6,8 +6,8 @@ import {Card, Section} from './ui';
 /* ---------- table ---------- */
 export function Report({cur,single}){
   const {hdr,rows,foot,csv}=useMemo(()=>{
-    const hdr=[single?'Hour':'Date','Group IN','Group OUT','Walk-IN','Walk-OUT','Stay %','Bounce %','Conversion %','Male %','Female %'].concat(single?[]:['Opened','Closed']);
-    const mk=(lab,o,ex=[])=>[lab,N(o.gin),N(o.gout),N(o.win),N(o.wout),pf(P(o.stay,o.matched)),pf(P(o.bounce,o.matched)),pf(P(o.conv,o.gout)),pf(P(o.male,o.male+o.female)),pf(P(o.female,o.male+o.female))].concat(ex);
+    const hdr=[single?'Hour':'Date','Group IN','Group OUT','Walk-IN','Walk-OUT','Individual Stay %','Individual Bounce %','Individual Conversion %','Male %','Female %'].concat(single?[]:['Opened','Closed']);
+    const mk=(lab,o,ex=[])=>[lab,N(o.gin),N(o.gout),N(o.win),N(o.wout),pf(P(o.stay,o.matched)),pf(P(o.bounce,o.matched)),pf(P(o.conv,o.wout)),pf(P(o.male,o.male+o.female)),pf(P(o.female,o.male+o.female))].concat(ex);
     const plainT=(m,flag)=>flag;
     const rows=single?cur.days[0].hours.map(h=>mk(hLab(h.h)+' – '+hLab(h.h+1),h)):[...cur.days].reverse().map(d=>{const late=d.open-OFF_OPEN>10,early=d.close!=null&&OFF_CLOSE-d.close>10;
       return mk(fmtD(d.date,{weekday:'short',day:'numeric',month:'short'}),d.tot,[late?<span className="flag">{tLab(d.open)+' ▲'}</span>:tLab(d.open),d.close==null?<span className="empty">Open</span>:early?<span className="flag">{tLab(d.close)+' ▼'}</span>:tLab(d.close)])});

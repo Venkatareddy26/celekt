@@ -26,14 +26,15 @@ export function dayData(store,date,cut){
     let wo=Math.round(x.gout*r*x.rn);inI+=x.win;
     if(last){wo=Math.max(0,inI-Math.floor(R()*3))}
     wo=Math.min(wo,inI);x.wout=wo;inI-=wo;x.inside=inI;peak=Math.max(peak,inI+x.wout);
-    x.matched=Math.round(x.gout*x.mt);x.bounce=Math.round(x.matched*x.br);x.stay=x.matched-x.bounce;
-    x.conv=Math.min(x.gout,Math.round(x.gout*conv*x.cv));
+    // Stay, bounce and conversion count individual customers; group crossings remain separate.
+    x.matched=Math.round(x.wout*x.mt);x.bounce=Math.round(x.matched*x.br);x.stay=x.matched-x.bounce;
+    x.conv=Math.min(x.wout,Math.round(x.wout*conv*x.cv));
     const mm=Math.min(1,Math.max(.3,m+x.gm)),ff=Math.min(1,Math.max(.2,fe-x.gm));
     x.male=Math.round(x.win*mm);x.female=Math.round(x.win*ff);x.child=Math.round(x.win*ch);x.unknown=Math.max(0,x.win-x.male-x.female-x.child);
   });
   const t={gin:0,gout:0,win:0,wout:0,matched:0,bounce:0,stay:0,conv:0,male:0,female:0,child:0,unknown:0};
   rows.forEach(x=>{for(const k in t)t[k]+=x[k]});
-  t.bagEntry=Math.round(t.gin*.04);t.quick=Math.round(t.conv*.18);t.peak=peak;t.inside=rows[rows.length-1].inside;
+  t.bagEntry=Math.min(t.wout-t.conv,Math.round(t.wout*.04));t.quick=Math.round(t.conv*.18);t.peak=peak;t.inside=rows[rows.length-1].inside;
   const late=R()<.12,early=R()<.08;
   const od=late?12+Math.floor(R()*28):Math.floor(R()*14)-6,cd=early?-(15+Math.floor(R()*30)):Math.floor(R()*16)-5;
   return cache[key]={date,hours:rows,tot:t,open:OFF_OPEN+od,close:complete?OFF_CLOSE+cd:null,oM:R()<.9?'Brightness':'Person detect',cM:R()<.9?'Brightness':'Person detect'};
