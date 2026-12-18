@@ -60,8 +60,8 @@ export function App({user,onLogout}){
   const stP=P(t.stay,t.matched),bP=P(t.bounce,t.matched),br=cur.hours.map(h=>P(h.bounce,h.matched)),avgB=P(t.bounce,t.matched);
   const worst=cur.hours.filter(h=>h.matched>0).map(h=>({h:h.h,v:P(h.bounce,h.matched)})).sort((a,b)=>b.v-a.v)[0];
   const cvP=P(t.conv,t.wout),wb=t.conv+t.bagEntry,cvS=single?cur.hours.slice(0,nH).map(h=>P(h.conv,h.wout)):cur.days.map(d=>P(d.tot.conv,d.tot.wout));
-  const mf=t.male+t.female,tot=Math.max(1,t.win),gp=[['Male',t.male,'var(--c1)'],['Female',t.female,'var(--c2)'],['Child',t.child,'var(--c3)'],['Unknown',t.unknown,'var(--cn)']];
-  const gs=single?cur.hours.slice(0,nH):cur.days.map(d=>d.tot),frac=k=>gs.map(g=>g.win?g[k]/g.win:0);
+  const mf=t.male+t.female,tot=Math.max(1,mf),gp=[['Male',t.male,'var(--c1)'],['Female',t.female,'var(--c2)']];
+  const gs=single?cur.hours.slice(0,nH):cur.days.map(d=>d.tot),frac=k=>gs.map(g=>(g.male+g.female)?g[k]/(g.male+g.female):0);
   const fm=useMemo(()=>floorModel(store+r.from+r.to),[store,r.from,r.to]);
   const rangeText=single?fmtD(r.from,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(isToday?' · live until '+hLab(NOWH):''):fmtD(r.from,{day:'numeric',month:'short',year:'numeric'})+' to '+fmtD(r.to,{day:'numeric',month:'short',year:'numeric'})+' · '+r.dates.length+' days';
   const apply=()=>{if(!cf||!ct)return setCerr('Choose both dates.');if(cf>ct)return setCerr('Start date must be before end date.');if(ct>TODAY)return setCerr('End date cannot be in the future.');if(span(cf,ct).length>92)return setCerr('Choose 92 days or fewer.');setCerr('');setCust({from:cf,to:ct})};
@@ -157,11 +157,11 @@ export function App({user,onLogout}){
               <div><div className="n"><Num v={P(t.female,mf)} fmt={pf}/></div><div className="l"><i className="sw" style={{background:'var(--c2)',margin:0}}/>Female</div></div></div>
             <div className="stk" key={aKey}>{gp.map(([n,v,c],i)=><i key={n} className="growx" title={n} style={{width:v/tot*100+'%',background:c,animationDelay:i*90+'ms'}}/>)}</div>
             <div className="legend" style={{marginTop:14,gap:'8px 18px'}}>{gp.map(([n,v,c])=><span key={n}><i style={{background:c}}/>{n} <b style={{color:'var(--ink)'}}>{N(v)}</b> · {(v/tot*100).toFixed(1)}%</span>)}</div>
-            <p className="note">Child is under 12 (InsightFace age). Unknown means no face was visible and the body-based fallback was not confident.</p></Card>
-          <Card cls="s7" i={1}><div className="ch"><div><h3>{single?'Gender mix by hour':'Gender mix by day'}</h3><p>Share of individuals</p></div>
+          </Card>
+          <Card cls="s7" i={1}><div className="ch"><div><h3>{single?'Gender mix by hour':'Gender mix by day'}</h3><p>Share of male and female counts</p></div>
             <div className="legend">{gp.map(([n,,c])=><span key={n}><i style={{background:c}}/>{n}</span>)}</div></div>
-            <StackChart key={aKey} labels={single?gs.map(g=>hShort(g.h)):cur.days.map(d=>fmtD(d.date))} aria="Gender mix" series={[['male','var(--c1)'],['female','var(--c2)'],['child','var(--c3)'],['unknown','var(--cn)']].map(([k,c])=>({values:frac(k),color:c}))}
-              tips={gs.map((g,i)=><><div className="t">{tips[i]}</div>{[['var(--c1)','Male','male'],['var(--c2)','Female','female'],['var(--c3)','Child','child'],['var(--cn)','Unknown','unknown']].map(([c,n,k])=><Row key={k} c={c} n={n} v={N(g[k])+' · '+pf(P(g[k],g.win))}/>)}</>)}/></Card>
+            <StackChart key={aKey} labels={single?gs.map(g=>hShort(g.h)):cur.days.map(d=>fmtD(d.date))} aria="Gender mix" series={[['male','var(--c1)'],['female','var(--c2)']].map(([k,c])=>({values:frac(k),color:c}))}
+              tips={gs.map((g,i)=><><div className="t">{tips[i]}</div>{[['var(--c1)','Male','male'],['var(--c2)','Female','female']].map(([c,n,k])=><Row key={k} c={c} n={n} v={N(g[k])+' · '+pf(P(g[k],g.male+g.female))}/>)}</>)}/></Card>
         </div>
       </Section>
 
