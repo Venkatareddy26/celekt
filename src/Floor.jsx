@@ -21,9 +21,9 @@ export function FloorCanvas({model,theme}){
   const cv=useRef(null),[box,W]=useW();
   useEffect(()=>{const el=cv.current;if(!el)return;const w=W,h=Math.round(w*.5),dpr=devicePixelRatio||1;
     el.width=w*dpr;el.height=h*dpr;el.style.height=h+'px';const ctx=el.getContext('2d');ctx.scale(dpr,dpr);
-    const cs=getComputedStyle(document.documentElement),css=n=>cs.getPropertyValue(n).trim(),lo=hx(css('--seq-lo')),hi=hx(css('--seq-hi')),{g}=model;
+    const cs=getComputedStyle(document.documentElement),css=n=>cs.getPropertyValue(n).trim(),lo=hx(css('--floor-lo')),mid=hx(css('--floor-mid')),hi=hx(css('--floor-hi')),{g}=model;
     const mx=Math.max(...g),off=document.createElement('canvas');off.width=GW;off.height=GH;const oc=off.getContext('2d'),im=oc.createImageData(GW,GH);
-    for(let i=0;i<g.length;i++){const t=Math.pow(g[i]/mx,.85);for(let k=0;k<3;k++)im.data[i*4+k]=lo[k]+(hi[k]-lo[k])*t;im.data[i*4+3]=255}
+    for(let i=0;i<g.length;i++){const t=Math.pow(g[i]/mx,.85),from=t<.5?lo:mid,to=t<.5?mid:hi,blend=t<.5?t*2:(t-.5)*2;for(let k=0;k<3;k++)im.data[i*4+k]=from[k]+(to[k]-from[k])*blend;im.data[i*4+3]=255}
     oc.putImageData(im,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.clearRect(0,0,w,h);
     ctx.save();ctx.beginPath();ctx.roundRect(0,0,w,h,12);ctx.clip();ctx.drawImage(off,0,0,w,h);ctx.restore();
     ctx.font='600 11.5px Inter,system-ui,sans-serif';ctx.textBaseline='middle';

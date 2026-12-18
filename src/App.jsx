@@ -104,7 +104,7 @@ export function App({user,onLogout}){
 
       <Section id="sec-live" title="Live camera" sub="Entrance camera with counting line, detections and movement heatmap">
         <div className="grid"><LiveCamera/>
-          <Card cls="s7" i={2}><div className="ch"><div><h3>Store floor heatmap</h3><p>{r.label} · {single?fmtD(r.from):fmtD(r.from)+' to '+fmtD(r.to)} · sample positions</p></div><div className="ramp" style={{margin:0}}>Less <i/> More time</div></div><FloorCanvas model={fm} theme={theme}/></Card>
+          <Card cls="s7" i={2}><div className="ch"><div><h3>Store floor heatmap</h3><p>{r.label} · {single?fmtD(r.from):fmtD(r.from)+' to '+fmtD(r.to)} · sample positions</p></div><div className="ramp floor-ramp" style={{margin:0}}>Less <i/> More time</div></div><FloorCanvas model={fm} theme={theme}/></Card>
           <Card cls="s5" i={3}><div className="ch"><div><h3>Zone dwell</h3><p>Share of total time in store</p></div></div>
             <div className="rank">{fm.rk.map((o,i)=><div key={o.n+r.from} className="rk" style={{gridTemplateColumns:'110px 1fr 78px'}}><span>{o.n}</span><div className="tr"><i className="growx" style={{display:'block',width:o.p/fm.rk[0].p*100+'%',animationDelay:i*70+'ms'}}/></div><b>{o.p.toFixed(0)}% · {o.m.toFixed(1)}m</b></div>)}</div>
             <Insight><b>{fm.rk[0].n}</b> holds the most visitor time. <b>{fm.rk[fm.rk.length-1].n}</b> is the least visited, so consider moving high-margin products closer to the busy zones.</Insight></Card>
