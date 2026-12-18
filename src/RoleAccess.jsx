@@ -1,7 +1,7 @@
 import React from 'react';
 import {ROLE_POLICIES,DEMO_ACCOUNTS,can} from './access';
 import {Card,Section} from './ui';
-const FEATURES=[['Analytics','analytics:view'],['Camera playback','camera:view'],['Camera setup','camera:configure'],['Store opening / closing','timings:view'],['Employee attendance and breaks (Manager only)','attendance:view'],['Daily reports','reports:view'],['CSV exports','reports:export'],['Entry / exit log','events:view'],['Access overview','access:view']];
+const FEATURES=[['Analytics','analytics:view'],['Camera playback','camera:view'],['Camera setup','camera:configure'],['Store opening / closing','timings:view'],['Manager attendance and break history','attendance:view'],['Daily reports','reports:view'],['CSV exports','reports:export'],['Entry / exit log','events:view'],['Access overview','access:view']];
 export function Access({user}){
   if(!can(user,'access:view'))return null;
   return <Section id="sec-access" title="Access roles" sub="Demo permissions for Admin, Manager and Viewer."><Card>

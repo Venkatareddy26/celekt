@@ -10,7 +10,7 @@ export function summarizeAttendance(events,asOf){
   for(const event of ordered){
     if(seen.has(event.id))continue;seen.add(event.id);
     let employee=staff.get(event.employee_id);
-    if(!employee){if(event.type!=='check_in')continue;employee={id:event.employee_id,name:event.employee_name||event.employee_id,firstCheckIn:event.observed_at,lastClockOut:null,shiftStart:null,breakStart:null,breaks:[],shiftMinutes:0,status:'off'};staff.set(employee.id,employee);}
+    if(!employee){if(event.type!=='check_in')continue;employee={id:event.employee_id,name:event.employee_name||event.employee_id,role:event.employee_role||'employee',firstCheckIn:event.observed_at,lastClockOut:null,shiftStart:null,breakStart:null,breaks:[],shiftMinutes:0,status:'off'};staff.set(employee.id,employee);}
     const time=instant(event.observed_at);
     if(event.type==='check_in'&&employee.status==='off'){employee.shiftStart=event.observed_at;employee.lastClockOut=null;employee.status='working';}
     else if(event.type==='break_start'&&employee.status==='working'){employee.breakStart=event.observed_at;employee.status='break';}
@@ -37,10 +37,21 @@ export function summarizeAttendance(events,asOf){
     breakCount:employees.reduce((sum,e)=>sum+e.breakCount,0),breakMinutes:employees.reduce((sum,e)=>sum+e.breakMinutes,0)};
 }
 
+// A store's manager is identified by ID. Other staff must not affect this view.
+export function summarizeManagerAttendance(events,asOf,managerId){
+  const managerEvents=managerId?events.filter(event=>event.employee_id===managerId):[];
+  return {...summarizeAttendance(managerEvents,asOf),managerId};
+}
+
 // The Vercel presentation has no connected attendance device. Keep samples explicit.
-export function demoAttendance(store,date,open,close,asOfMinute){
+export function demoAttendance(store,date,open,close,asOfMinute,managerName='Store manager'){
   const events=[],seed=[...date].reduce((sum,c)=>sum+c.charCodeAt(0),store);
-  const add=(employee,type,minute)=>{if(minute<=asOfMinute)events.push({id:`demo-${store}-${date}-${employee}-${type}-${minute}`,employee_id:`EMP-00${employee+1}`,employee_name:`Employee ${String(employee+1).padStart(2,'0')}`,type,observed_at:attendanceTimestamp(date,minute)});};
+  const managerId=`MGR-${String(store+1).padStart(3,'0')}`;
+  const add=(employee,type,minute)=>{
+    if(minute>asOfMinute)return;
+    const manager=employee===1,id=manager?managerId:`EMP-${store+1}-${String(employee+1).padStart(3,'0')}`;
+    events.push({id:`demo-${store}-${date}-${id}-${type}-${minute}`,employee_id:id,employee_name:manager?managerName:`Employee ${String(employee+1).padStart(2,'0')}`,employee_role:manager?'manager':'employee',type,observed_at:attendanceTimestamp(date,minute)});
+  };
   for(let employee=0;employee<3;employee++){
     add(employee,'check_in',open+employee*7);
     const count=2+(seed+employee)%2;
@@ -48,8 +59,8 @@ export function demoAttendance(store,date,open,close,asOfMinute){
       const start=open+110+b*155+employee*6,duration=b===1?30:10+(seed+employee+b)%3*5;
       add(employee,'break_start',start);add(employee,'break_end',start+duration);
     }
-    if(close!=null)add(employee,'clock_out',close-employee*8);
+    if(close!=null)add(employee,'clock_out',close-(2-employee)*8);
   }
   const asOf=attendanceTimestamp(date,asOfMinute);
-  return {...summarizeAttendance(events,asOf),events,source:'demo'};
+  return {...summarizeAttendance(events,asOf),managerId,managerAttendance:summarizeManagerAttendance(events,asOf,managerId),events,source:'demo'};
 }

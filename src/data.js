@@ -39,8 +39,8 @@ export function dayData(store,date,cut){
   const late=R()<.12,early=R()<.08;
   const od=late?12+Math.floor(R()*28):Math.floor(R()*14)-6,cd=early?-(15+Math.floor(R()*30)):Math.floor(R()*16)-5;
   const closing=complete?OFF_CLOSE+cd:null;
-  const attendance=demoAttendance(store,date,OFF_OPEN+od,closing,complete?closing:cut*60+30);
-  return cache[key]={date,hours:rows,tot:t,attendance,open:attendance.openMinute,close:attendance.closeMinute,oM:'First employee check-in',cM:'Last employee clock-out'};
+  const attendance=demoAttendance(store,date,OFF_OPEN+od,closing,complete?closing:cut*60+30,STORES[store].n.split('·')[1].trim()+' Manager');
+  return cache[key]={date,hours:rows,tot:t,attendance,managerAttendance:attendance.managerAttendance,open:attendance.openMinute,close:attendance.closeMinute,oM:'First employee check-in',cM:'Last employee clock-out'};
 }
 export const KEYS=['gin','gout','win','wout','matched','bounce','stay','conv','male','female','child','unknown'];
 export function agg(store,dates,cutToday=true){
