@@ -3,10 +3,13 @@ import Hls from 'hls.js';
 import {CAMERA_URL, RED} from './config';
 import {span} from './utils';
 import {Num, Card} from './ui';
+import {can} from './access';
 
 /* ---------- live camera ---------- */
 export const HELP0='Browsers cannot play rtsp:// directly. Restream the RTSP camera to HLS or WebRTC with go2rtc or MediaMTX, then paste the HLS URL here. Until then a simulated entrance is shown.';
-export function LiveCamera(){
+export function LiveCamera({user}){return can(user,'camera:view')?<Camera user={user}/>:null;}
+function Camera({user}){
+  const canConfigure=can(user,'camera:configure');
   const sRef=useRef(),oRef=useRef(),vRef=useRef(),iRef=useRef(),hlsRef=useRef(null);
   const [status,setStatus]=useState(['DEMO FEED','demo']),[help,setHelp]=useState([HELP0,false]),[view,setView]=useState('sim');
   const [inside,setInside]=useState(()=>14+Math.floor(Math.random()*8)),[events,setEvents]=useState([]);
@@ -37,8 +40,8 @@ export function LiveCamera(){
     }else v.src=u;
     v.play().catch(()=>{});
   },[]);
-  useEffect(()=>{window.CelektLive={setStream,setDetections:d=>{L.current.det=d||[]},addEvent};
-    let saved='';try{saved=localStorage.getItem('celekt.cam')||''}catch{}const init=CAMERA_URL||saved;if(init){setStream(init);try{const safe=new URL(init,window.location.href);if(['http:','https:'].includes(safe.protocol)&&!safe.username&&!safe.password&&(window.location.protocol!=='https:'||safe.protocol==='https:'))setUrl(safe.href)}catch{}}},[]);
+  useEffect(()=>{window.CelektLive={setStream:u=>{if(canConfigure)setStream(u)},setDetections:d=>{L.current.det=d||[]},addEvent};
+    let saved='';try{if(canConfigure)saved=localStorage.getItem('celekt.cam')||''}catch{}const init=CAMERA_URL||saved;if(init){setStream(init);try{const safe=new URL(init,window.location.href);if(['http:','https:'].includes(safe.protocol)&&!safe.username&&!safe.password&&(window.location.protocol!=='https:'||safe.protocol==='https:'))setUrl(safe.href)}catch{}}return()=>{delete window.CelektLive;if(hlsRef.current){hlsRef.current.destroy();hlsRef.current=null}};},[]);
   useEffect(()=>{
     const VW=960,VH=540,LINE=.62,GWl=48,GHl=27,sim=sRef.current,ov=oRef.current;sim.width=ov.width=VW;sim.height=ov.height=VH;
     const c=sim.getContext('2d'),o=ov.getContext('2d'),heat=new Float32Array(GWl*GHl),hc=document.createElement('canvas');hc.width=GWl;hc.height=GHl;
@@ -95,11 +98,12 @@ export function LiveCamera(){
       <span className="chip vtr">{clock}</span>
       <span className="chip vbl">CAM-01 · Entrance · 1080p · 9 FPS processing</span>
     </div>
-    <div className="vctl">
+    {canConfigure&&<div className="vctl">
       <input type="text" value={url} onChange={e=>setUrl(e.target.value)} onKeyDown={e=>e.key==='Enter'&&setStream(url)} placeholder="Paste stream URL: .m3u8 (HLS), MJPEG or MP4" aria-label="Stream URL" spellCheck="false"/>
       <button className="btn" onClick={()=>setStream(url)}>Connect</button>
       <button className="btn ghost" onClick={()=>{setUrl('');setStream('')}}>Use demo</button>
-    </div>
+    </div>}
+    {!canConfigure&&<p className="note">Camera setup is managed by your administrator.</p>}
     <p className={'help'+(help[1]?' warn':'')}>{help[0]}</p>
   </Card>
   <Card cls="s4" i={1}>

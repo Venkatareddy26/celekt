@@ -10,6 +10,8 @@ import {floorModel, FloorCanvas} from './Floor';
 import {LiveCamera} from './LiveCamera';
 import {Report} from './Report';
 import {Timing} from './Timing';
+import {Access} from './RoleAccess';
+import {can,canViewSection,storeChoices} from './access';
 
 /* ---------- app ---------- */
 export const ICON={live:<><path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/></>,overview:<><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></>,footfall:<><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></>,stay:<><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></>,conv:<><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></>,audience:<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,hours:<><path d="M3 9l1-5h16l1 5"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></>,report:<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></>};
@@ -17,8 +19,15 @@ export const NAV=[['overview','Overview','sec-overview'],['live','Live & floor',
 export const RANGES=[['today','Today'],['yesterday','Yesterday'],['7','Last 7 Days'],['30','Last 30 Days'],['custom','Custom']];
 
 export function App({user,onLogout}){
+  const stores=storeChoices(user,STORES);
+  if(!can(user,'analytics:view')||!stores.length)return <div className="lg-form"><div role="alert"><h1>Access unavailable</h1><p>Your account has no assigned store. Contact your administrator.</p><button className="btn" onClick={onLogout}>Return to sign in</button></div></div>;
+  return <Dashboard user={user} onLogout={onLogout} stores={stores}/>;
+}
+function Dashboard({user,onLogout,stores}){
+  const nav=[...NAV.filter(([, ,id])=>canViewSection(user,id)),...(can(user,'access:view')?[['overview','Access roles','sec-access']]:[])];
   const [theme,setTheme]=useState(()=>document.documentElement.dataset.theme||'light');
-  const [store,setStore]=useState(0),[range,setRange]=useState('today'),[cust,setCust]=useState({from:addD(TODAY,-14),to:addD(TODAY,-1)}),[cf,setCf]=useState(addD(TODAY,-14)),[ct,setCt]=useState(addD(TODAY,-1)),[cerr,setCerr]=useState('');
+  const [selectedStore,setStore]=useState(stores[0].index),[range,setRange]=useState('today'),[cust,setCust]=useState({from:addD(TODAY,-14),to:addD(TODAY,-1)}),[cf,setCf]=useState(addD(TODAY,-14)),[ct,setCt]=useState(addD(TODAY,-1)),[cerr,setCerr]=useState('');
+  const store=stores.some(s=>s.index===selectedStore)?selectedStore:stores[0].index;
   const [mode,setMode]=useState('i'),[active,setActive]=useState('sec-overview'),[tip,setTip]=useState(null);
   const [navOpen,setNavOpen]=useState(false);
   const menuRef=useRef(null),sidebarRef=useRef(null);
@@ -44,7 +53,7 @@ export function App({user,onLogout}){
   },[navOpen]);
   const tipApi=useMemo(()=>({show:(c,e)=>setTip({c,x:e.clientX,y:e.clientY}),hide:()=>setTip(null)}),[]);
   useEffect(()=>{const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&setActive(e.target.id)),{rootMargin:'-30% 0px -60% 0px'});
-    NAV.forEach(n=>{const el=document.getElementById(n[2]);el&&io.observe(el)});return()=>io.disconnect()},[]);
+    nav.forEach(n=>{const el=document.getElementById(n[2]);el&&io.observe(el)});return()=>io.disconnect()},[user.roleId]);
   const r=useMemo(()=>getRange(range,cust.from,cust.to),[range,cust]),single=r.dates.length===1,isToday=single&&r.from===TODAY&&NOWH<21;
   const cur=useMemo(()=>agg(store,r.dates),[store,r]);
   const {pt,prevConv}=useMemo(()=>{const len=r.dates.length,pTo=addD(r.from,-1),pFrom=addD(pTo,-len+1),pd=isToday?[addD(TODAY,-1)]:span(pFrom,pTo);
@@ -73,7 +82,7 @@ export function App({user,onLogout}){
       <button type="button" className="side-close" aria-label="Close navigation" onClick={()=>setNavOpen(false)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       <div className="brand"><img src={LOGO} alt="Celekt logo"/><div><b>Celekt</b><span>Store Analytics</span></div></div>
       <nav className="nav" aria-label="Sections"><div className="nav-l">Dashboard</div>
-        {NAV.map(([i,l,id])=><button key={id} className={active===id?'on':''} onClick={()=>{setNavOpen(false);document.getElementById(id)?.scrollIntoView({behavior:'smooth'});}}><svg viewBox="0 0 24 24">{ICON[i]}</svg>{l}</button>)}</nav>
+        {nav.map(([i,l,id])=><button key={id} className={active===id?'on':''} onClick={()=>{setNavOpen(false);document.getElementById(id)?.scrollIntoView({behavior:'smooth'});}}><svg viewBox="0 0 24 24">{ICON[i]}</svg>{l}</button>)}</nav>
       <div className="cam"><b><i className="pulse"/>Entrance camera</b>YOLO26n · ByteTrack · 9 FPS<br/>Sample data shown<div className="tagline">Best · Next · Latest</div></div>
     </aside>
     <main>
@@ -81,7 +90,7 @@ export function App({user,onLogout}){
         <button ref={menuRef} type="button" className="iconbtn mobile-menu" aria-label="Open navigation" aria-controls="dashboard-sidebar" aria-expanded={navOpen} onClick={()=>setNavOpen(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
         <div><h1>Store overview</h1><p>{rangeText}</p></div>
         <div className="ctrls">
-          <select className="sel" aria-label="Store" value={store} onChange={e=>setStore(+e.target.value)}>{STORES.map((s,i)=><option key={i} value={i}>{s.n}</option>)}</select>
+          <select className="sel" aria-label="Store" value={store} onChange={e=>setStore(+e.target.value)}>{stores.map(s=><option key={s.id} value={s.index}>{s.n}</option>)}</select>
           <div className="seg" role="group" aria-label="Date range">{RANGES.map(([k,l])=><button key={k} aria-pressed={range===k} onClick={()=>setRange(k)}>{l}</button>)}</div>
           <div className="user"><div className="nm">{user.name}<small>{user.role}</small></div><div className="av">{user.name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase()}</div><button aria-label="Sign out" title="Sign out" onClick={onLogout}><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></div>
           <button className="iconbtn" aria-label="Toggle dark mode" onClick={toggleTheme}><svg viewBox="0 0 24 24">{theme==='dark'?<><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></>:<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>}</svg></button>
@@ -101,14 +110,14 @@ export function App({user,onLogout}){
         </div>
       </Section>
 
-      <Section id="sec-live" title="Live camera" sub="Entrance camera with counting line, detections and movement heatmap">
-        <div className="grid"><LiveCamera/>
+      {can(user,'camera:view')&&<Section id="sec-live" title="Live camera" sub="Entrance camera with counting line, detections and movement heatmap">
+        <div className="grid"><LiveCamera user={user}/>
           <Card cls="s7" i={2}><div className="ch"><div><h3>Store floor heatmap</h3><p>{r.label} · {single?fmtD(r.from):fmtD(r.from)+' to '+fmtD(r.to)} · sample positions</p></div><div className="ramp floor-ramp" style={{margin:0}}>Less <i/> More time</div></div><FloorCanvas model={fm} theme={theme}/></Card>
           <Card cls="s5" i={3}><div className="ch"><div><h3>Zone dwell</h3><p>Share of total time in store</p></div></div>
             <div className="rank">{fm.rk.map((o,i)=><div key={o.n+r.from} className="rk" style={{gridTemplateColumns:'110px 1fr 78px'}}><span>{o.n}</span><div className="tr"><i className="growx" style={{display:'block',width:o.p/fm.rk[0].p*100+'%',animationDelay:i*70+'ms'}}/></div><b>{o.p.toFixed(0)}% · {o.m.toFixed(1)}m</b></div>)}</div>
             <Insight><b>{fm.rk[0].n}</b> holds the most visitor time. <b>{fm.rk[fm.rk.length-1].n}</b> is the least visited, so consider moving high-margin products closer to the busy zones.</Insight></Card>
         </div>
-      </Section>
+      </Section>}
 
       <Section id="sec-footfall" title="Footfall trends" sub={single?'Hourly view for the selected day':'Daily view for the selected range'}>
         <div className="grid">
@@ -165,9 +174,10 @@ export function App({user,onLogout}){
         </div>
       </Section>
 
-      <Timing cur={cur} aKey={aKey}/>
-      <Report cur={cur} range={range}/>
-      <footer>Sample data generated in the browser for design review. Connect the SQLite event store to replace it.</footer>
+      {can(user,'timings:view')&&<Timing cur={cur} aKey={aKey} user={user}/>}
+      <Access user={user}/>
+      {can(user,'reports:view')&&<Report cur={cur} range={range} user={user}/>}
+      <footer>Demo data and role permissions for presentation only. Live access must be enforced by the backend.</footer>
     </main>
     {tip&&<div className="tip" role="tooltip" style={{...px,top:tip.y>140?tip.y-12:tip.y+18,transform:tip.y>140?'translateY(-100%)':'none'}}>{tip.c}</div>}
   </div></TipCtx.Provider>;

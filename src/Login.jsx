@@ -3,6 +3,8 @@ import LOGO from './assets/logo.png';
 import {span} from './utils';
 import {Num} from './ui';
 import {DEMO_MODE, signIn, saveSession} from './auth';
+import {DEMO_ACCOUNTS,ROLE_POLICIES} from './access';
+import {STORES} from './config';
 
 export function Login({onLogin}){
   const [email,setEmail]=useState(''),[pw,setPw]=useState(''),[show,setShow]=useState(false),[rem,setRem]=useState(true);
@@ -28,7 +30,7 @@ export function Login({onLogin}){
         <div className="lg-stats">
           <div className="lg-stat"><b><Num v={1284}/></b><span>Groups this week</span></div>
           <div className="lg-stat"><b><Num v={24.6} fmt={v=>v.toFixed(1)+'%'}/></b><span>Conversion</span></div>
-          <div className="lg-stat"><b><Num v={3}/></b><span>Stores live</span></div>
+          <div className="lg-stat"><b><Num v={STORES.length}/></b><span>Stores live</span></div>
         </div>
       </div>
       <div className="tagline" style={{marginTop:0}}>Best · Next · Latest</div>
@@ -37,6 +39,7 @@ export function Login({onLogin}){
       <button className="iconbtn lg-theme" aria-label="Toggle dark mode" onClick={()=>{document.documentElement.dataset.theme=dark?'light':'dark';force(x=>x+1)}}><svg viewBox="0 0 24 24">{dark?<><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></>:<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>}</svg></button>
       <form className={'lg-card'+(shake?' shake':'')} key={shake} onSubmit={submit} noValidate>
         <h2>Welcome back</h2><p className="lead">Sign in to view your store analytics.</p>
+        {DEMO_MODE&&<div className="fld"><label htmlFor="demo-account">Demo account</label><select id="demo-account" className="sel" value={DEMO_ACCOUNTS.some(account=>account.email===email)?email:''} onChange={event=>{setEmail(event.target.value);setPw('Demo123');setErrs({});setFail('');}}><option value="" disabled>Choose a role to preview</option>{DEMO_ACCOUNTS.map(account=><option key={account.email} value={account.email}>{ROLE_POLICIES[account.roleId].label}{account.roleId==='manager'?' · '+(account.storeIds[0]==='madhapur'?'Madhapur':'Vanastalipuram'):''}</option>)}</select></div>}
         {fail&&<div className="lg-alert" role="alert">{fail}</div>}
         <div className="fld"><label htmlFor="lg-email">Email</label>
           <div className="inp"><input id="lg-email" type="email" autoComplete="username" placeholder="you@celekt.com" value={email} onChange={e=>setEmail(e.target.value)} aria-invalid={!!errs.email} aria-describedby={errs.email?'lg-e1':undefined} autoFocus/></div>
@@ -49,7 +52,7 @@ export function Login({onLogin}){
           <button type="button" className="link" onClick={()=>setForgot(f=>!f)}>Forgot password?</button></div>
         {forgot&&<div className="lg-demo" style={{marginTop:-8,marginBottom:16}}>Password reset needs your auth service. Ask your Celekt admin to reset it for you.</div>}
         <button className="btn lg-btn" type="submit" disabled={busy}>{busy&&<i className="spin"/>}{busy?'Signing in…':'Sign in'}</button>
-        {DEMO_MODE&&<div className="lg-demo"><b>Demo mode.</b> Any valid email with a password of 6 or more characters signs you in. Nothing is checked on a server until you connect <code>signIn()</code> to your auth service.</div>}
+        {DEMO_MODE&&<div className="lg-demo"><b>Role preview.</b> Choose Admin, Manager or Viewer above. Demo password: <b>Demo123</b>. Permissions are demonstrated in this browser; live access requires server authorization.</div>}
         <div className="lg-foot">Sample data · Celekt Store Analytics</div>
       </form>
     </div>
