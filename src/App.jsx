@@ -166,7 +166,7 @@ export function App({user,onLogout}){
       </Section>
 
       <Timing cur={cur} aKey={aKey}/>
-      <Report cur={cur} single={single}/>
+      <Report cur={cur} range={range}/>
       <footer>Sample data generated in the browser for design review. Connect the SQLite event store to replace it.</footer>
     </main>
     {tip&&<div className="tip" role="tooltip" style={{...px,top:tip.y>140?tip.y-12:tip.y+18,transform:tip.y>140?'translateY(-100%)':'none'}}>{tip.c}</div>}
