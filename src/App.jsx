@@ -1,175 +1,63 @@
-import React,{useState,useEffect,useMemo,useRef} from 'react';
+import React,{useEffect,useState,useMemo,useRef} from 'react';
 import LOGO from './assets/logo.png';
-import {STORES} from './config';
-import {TODAY, NOWH, ms, addD, fmtD, span, hLab, hShort, N, P, pf} from './utils';
-import {dayData, agg, getRange} from './data';
-import {TipCtx, Row, Num, Insight, Card, Section, Delta, Spark} from './ui';
-import {LineChart, BarChart, StackChart} from './charts';
-import {Heat} from './Heat';
-import {floorModel, FloorCanvas} from './Floor';
-import {LiveCamera} from './LiveCamera';
-import {Report} from './Report';
-import {Timing} from './Timing';
-
-/* ---------- app ---------- */
-export const ICON={live:<><path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/></>,overview:<><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></>,footfall:<><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></>,stay:<><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></>,conv:<><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></>,audience:<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,hours:<><path d="M3 9l1-5h16l1 5"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></>,report:<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></>};
-export const NAV=[['overview','Overview','sec-overview'],['live','Live & floor','sec-live'],['footfall','Footfall','sec-footfall'],['stay','Stay & bounce','sec-stay'],['conv','Conversion','sec-conv'],['audience','Audience','sec-audience'],['hours','Store hours','sec-hours'],['report','Report','sec-report']];
-export const RANGES=[['today','Today'],['yesterday','Yesterday'],['7','Last 7 Days'],['30','Last 30 Days'],['custom','Custom']];
-
+import {NAV,ICON,RANGES} from './navigation';
+import {request} from './uat/client';
+import {istDate,shift,rangeDates,aggregateDaily,chartRows,number,percentage} from './uat/data';
+import {TipCtx,Card,Section} from './ui';
+import {LineChart} from './charts';
+import {Camera} from './uat/Camera';
+const time=value=>value?new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).format(new Date(value)):'Unavailable';
+function Metrics({items}){return <div className="grid">{items.map(([label,value,detail])=><Card key={label} cls="kpi s3"><div className="lab">{label}</div><div className="num" style={{fontSize:value==='Unavailable'?22:34}}>{value}</div><div className="meta">{detail}</div></Card>)}</div>;}
 export function App({user,onLogout}){
-  const [theme,setTheme]=useState(()=>document.documentElement.dataset.theme||'light');
-  const [store,setStore]=useState(0),[range,setRange]=useState('today'),[cust,setCust]=useState({from:addD(TODAY,-14),to:addD(TODAY,-1)}),[cf,setCf]=useState(addD(TODAY,-14)),[ct,setCt]=useState(addD(TODAY,-1)),[cerr,setCerr]=useState('');
-  const [mode,setMode]=useState('g'),[active,setActive]=useState('sec-overview'),[tip,setTip]=useState(null);
-  const [navOpen,setNavOpen]=useState(false);
-  const menuRef=useRef(null),sidebarRef=useRef(null);
-  useEffect(()=>{
-    if(!navOpen)return;
-    const previousOverflow=document.body.style.overflow;
-    document.body.style.overflow='hidden';
-    sidebarRef.current?.querySelector('.side-close')?.focus();
-    const close=()=>setNavOpen(false);
-    const onKey=event=>{
-      if(event.key==='Escape'){event.preventDefault();close();}
-      if(event.key==='Tab'){
-        const buttons=[...sidebarRef.current.querySelectorAll('button')];
-        const first=buttons[0],last=buttons[buttons.length-1];
-        if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
-        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
-      }
-    };
-    const desktop=window.matchMedia('(min-width:901px)');
-    const resize=()=>{if(desktop.matches)close();};
-    document.addEventListener('keydown',onKey);desktop.addEventListener('change',resize);
-    return()=>{document.body.style.overflow=previousOverflow;document.removeEventListener('keydown',onKey);desktop.removeEventListener('change',resize);menuRef.current?.focus();};
-  },[navOpen]);
-  const tipApi=useMemo(()=>({show:(c,e)=>setTip({c,x:e.clientX,y:e.clientY}),hide:()=>setTip(null)}),[]);
-  useEffect(()=>{const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&setActive(e.target.id)),{rootMargin:'-30% 0px -60% 0px'});
-    NAV.forEach(n=>{const el=document.getElementById(n[2]);el&&io.observe(el)});return()=>io.disconnect()},[]);
-  const r=useMemo(()=>getRange(range,cust.from,cust.to),[range,cust]),single=r.dates.length===1,isToday=single&&r.from===TODAY&&NOWH<21;
-  const cur=useMemo(()=>agg(store,r.dates),[store,r]);
-  const {pt,prevConv}=useMemo(()=>{const len=r.dates.length,pTo=addD(r.from,-1),pFrom=addD(pTo,-len+1),pd=isToday?[addD(TODAY,-1)]:span(pFrom,pTo);
-    const days=pd.map(d=>dayData(store,d,isToday?NOWH:null)),pt={gin:0,gout:0,win:0,wout:0,conv:0};days.forEach(d=>{for(const k in pt)pt[k]+=d.tot[k]});return{pt,prevConv:P(pt.conv,pt.gout)}},[store,r,isToday]);
-  const aKey=store+'|'+r.from+'|'+r.to+'|'+theme;
-  const lab=single?(r.from===TODAY?'vs yesterday, same time':'vs previous day'):`vs previous ${r.dates.length} days`;
-  const t=cur.t,nH=cur.days[0].hours.length;
-  const pts=single?cur.days[0].hours:cur.days.map(d=>d.tot),S=k=>pts.map(p=>p[k]);
-  const lbs=single?cur.hours.slice(0,nH).map(h=>hShort(h.h)):cur.days.map(d=>fmtD(d.date));
-  const tips=single?cur.hours.slice(0,nH).map(h=>hLab(h.h)+' – '+hLab(h.h+1)):cur.days.map(d=>fmtD(d.date,{weekday:'short',day:'numeric',month:'short'}));
-  const gi=mode==='g',kin=gi?'gin':'win',kout=gi?'gout':'wout';
-  const hrs=[...cur.hours].filter(h=>h.gin>0).sort((a,b)=>b.gin-a.gin).slice(0,5),top=hrs[0];
-  const stP=P(t.stay,t.matched),bP=100-stP,br=cur.hours.map(h=>P(h.bounce,h.matched)),avgB=P(t.bounce,t.matched);
-  const worst=cur.hours.filter(h=>h.matched>0).map(h=>({h:h.h,v:P(h.bounce,h.matched)})).sort((a,b)=>b.v-a.v)[0];
-  const cvP=P(t.conv,t.gout),wb=t.conv+t.bagEntry,cvS=single?cur.hours.slice(0,nH).map(h=>P(h.conv,h.gout)):cur.days.map(d=>P(d.tot.conv,d.tot.gout));
-  const mf=t.male+t.female,tot=Math.max(1,t.win),gp=[['Male',t.male,'var(--c1)'],['Female',t.female,'var(--c2)'],['Child',t.child,'var(--c3)'],['Unknown',t.unknown,'var(--cn)']];
-  const gs=single?cur.hours.slice(0,nH):cur.days.map(d=>d.tot),frac=k=>gs.map(g=>g.win?g[k]/g.win:0);
-  const fm=useMemo(()=>floorModel(store+r.from+r.to),[store,r.from,r.to]);
-  const rangeText=single?fmtD(r.from,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(isToday?' · live until '+hLab(NOWH):''):fmtD(r.from,{day:'numeric',month:'short',year:'numeric'})+' to '+fmtD(r.to,{day:'numeric',month:'short',year:'numeric'})+' · '+r.dates.length+' days';
-  const apply=()=>{if(!cf||!ct)return setCerr('Choose both dates.');if(cf>ct)return setCerr('Start date must be before end date.');if(ct>TODAY)return setCerr('End date cannot be in the future.');if(span(cf,ct).length>92)return setCerr('Choose 92 days or fewer.');setCerr('');setCust({from:cf,to:ct})};
-  const toggleTheme=()=>{const n=theme==='dark'?'light':'dark';document.documentElement.dataset.theme=n;setTheme(n)};
-  const px=tip?(tip.x>innerWidth-290?{right:innerWidth-tip.x+14}:{left:tip.x+14}):null;
-  return <TipCtx.Provider value={tipApi}><div className="app">
-    {navOpen&&<button type="button" className="nav-backdrop" aria-label="Close navigation overlay" tabIndex={-1} onClick={()=>setNavOpen(false)}/>}
-    <aside id="dashboard-sidebar" ref={sidebarRef} className={'side'+(navOpen?' is-open':'')} role={navOpen?'dialog':undefined} aria-modal={navOpen?true:undefined} aria-label="Dashboard navigation">
-      <button type="button" className="side-close" aria-label="Close navigation" onClick={()=>setNavOpen(false)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
-      <div className="brand"><img src={LOGO} alt="Celekt logo"/><div><b>Celekt</b><span>Store Analytics</span></div></div>
-      <nav className="nav" aria-label="Sections"><div className="nav-l">Dashboard</div>
-        {NAV.map(([i,l,id])=><button key={id} className={active===id?'on':''} onClick={()=>{setNavOpen(false);document.getElementById(id)?.scrollIntoView({behavior:'smooth'});}}><svg viewBox="0 0 24 24">{ICON[i]}</svg>{l}</button>)}</nav>
-      <div className="cam"><b><i className="pulse"/>Entrance camera</b>YOLO26n · ByteTrack · 9 FPS<br/>Sample data shown<div className="tagline">Best · Next · Latest</div></div>
-    </aside>
-    <main>
-      <header className="top">
-        <button ref={menuRef} type="button" className="iconbtn mobile-menu" aria-label="Open navigation" aria-controls="dashboard-sidebar" aria-expanded={navOpen} onClick={()=>setNavOpen(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-        <div><h1>Store overview</h1><p>{rangeText}</p></div>
-        <div className="ctrls">
-          <select className="sel" aria-label="Store" value={store} onChange={e=>setStore(+e.target.value)}>{STORES.map((s,i)=><option key={i} value={i}>{s.n}</option>)}</select>
-          <div className="seg" role="group" aria-label="Date range">{RANGES.map(([k,l])=><button key={k} aria-pressed={range===k} onClick={()=>setRange(k)}>{l}</button>)}</div>
-          <div className="user"><div className="nm">{user.name}<small>{user.role}</small></div><div className="av">{user.name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase()}</div><button aria-label="Sign out" title="Sign out" onClick={onLogout}><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></div>
-          <button className="iconbtn" aria-label="Toggle dark mode" onClick={toggleTheme}><svg viewBox="0 0 24 24">{theme==='dark'?<><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></>:<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>}</svg></button>
-        </div>
-      </header>
-      {range==='custom'&&<div className="custom rise"><label>From<input type="date" value={cf} min={addD(TODAY,-365)} max={TODAY} onChange={e=>setCf(e.target.value)}/></label><label>To<input type="date" value={ct} min={addD(TODAY,-365)} max={TODAY} onChange={e=>setCt(e.target.value)}/></label><button className="btn" onClick={apply}>Apply</button><span className="err" role="alert">{cerr}</span></div>}
-
-      <Section id="sec-overview" title="Customer footfall" sub="Groups are the main count. A group is people who entered together.">
-        <div className="grid">{[['Group IN','gin','var(--c1)',true,'a'],['Group OUT','gout','var(--c2)',false,'b']].map(([n,k,c,gu,cl],i)=>
-          <Card key={k} cls={'hero s6 '+cl} i={i}><div className="lab"><i style={{background:c}}/>{n}</div><div className="num"><Num v={t[k]}/></div>
-            <div className="meta"><Delta cur={t[k]} prev={pt[k]} goodUp={gu} neutral={k==='gout'} lab={lab}/></div><Spark key={aKey+k} vals={S(k)} color={c}/></Card>)}</div>
-        <div className="subhead">Individual counts</div>
-        <div className="grid">
-          <Card cls="kpi s3" i={2}><div className="lab">Walk-IN</div><div className="num"><Num v={t.win}/></div><div className="meta"><Delta cur={t.win} prev={pt.win} lab={lab}/></div></Card>
-          <Card cls="kpi s3" i={3}><div className="lab">Walk-OUT</div><div className="num"><Num v={t.wout}/></div><div className="meta"><Delta cur={t.wout} prev={pt.wout} neutral lab={lab}/></div></Card>
-          <Card cls="kpi s3" i={4}><div className="lab">{isToday?'Inside now':'Peak occupancy'}</div><div className="num"><Num v={isToday?cur.inside:cur.peak}/></div><div className="meta">{isToday?'People currently in store':'Most people in store at once'}</div></Card>
-          <Card cls="kpi s3" i={5}><div className="lab">Avg group size</div><div className="num"><Num v={t.win/Math.max(1,t.gin)} fmt={v=>v.toFixed(2)}/></div><div className="meta">{N(t.win)} people in {N(t.gin)} groups</div></Card>
-        </div>
-      </Section>
-
-      <Section id="sec-live" title="Live camera" sub="Entrance camera with counting line, detections and movement heatmap">
-        <div className="grid"><LiveCamera/>
-          <Card cls="s7" i={2}><div className="ch"><div><h3>Store floor heatmap</h3><p>{r.label} · {single?fmtD(r.from):fmtD(r.from)+' to '+fmtD(r.to)} · sample positions</p></div><div className="ramp floor-ramp" style={{margin:0}}>Less <i/> More time</div></div><FloorCanvas model={fm} theme={theme}/></Card>
-          <Card cls="s5" i={3}><div className="ch"><div><h3>Zone dwell</h3><p>Share of total time in store</p></div></div>
-            <div className="rank">{fm.rk.map((o,i)=><div key={o.n+r.from} className="rk" style={{gridTemplateColumns:'110px 1fr 78px'}}><span>{o.n}</span><div className="tr"><i className="growx" style={{display:'block',width:o.p/fm.rk[0].p*100+'%',animationDelay:i*70+'ms'}}/></div><b>{o.p.toFixed(0)}% · {o.m.toFixed(1)}m</b></div>)}</div>
-            <Insight><b>{fm.rk[0].n}</b> holds the most visitor time. <b>{fm.rk[fm.rk.length-1].n}</b> is the least visited, so consider moving high-margin products closer to the busy zones.</Insight></Card>
-        </div>
-      </Section>
-
-      <Section id="sec-footfall" title="Footfall trends" sub={single?'Hourly view for the selected day':'Daily view for the selected range'}>
-        <div className="grid">
-          <Card cls="s8" i={0}><div className="ch"><div><h3>Entries and exits</h3><p>{gi?'Groups':'Individuals'}{single?' per hour':' per day'}</p></div>
-            <div style={{display:'flex',gap:14,alignItems:'center',flexWrap:'wrap'}}><div className="legend"><span><i style={{background:'var(--c1)'}}/>IN</span><span><i style={{background:'var(--c2)'}}/>OUT</span></div>
-            <div className="seg sm">{[['g','Groups'],['i','Individuals']].map(([k,l])=><button key={k} aria-pressed={mode===k} onClick={()=>setMode(k)}>{l}</button>)}</div></div></div>
-            <LineChart key={aKey+mode} labels={lbs} tips={tips} aria="Entries and exits" series={[{name:'IN',color:'var(--c1)',values:S(kin)},{name:'OUT',color:'var(--c2)',values:S(kout)}]}/></Card>
-          <Card cls="s4" i={1}><div className="ch"><div><h3>Busiest hours</h3><p>Group IN, top 5 hours</p></div></div>
-            <div className="rank">{hrs.map((h,i)=><div key={h.h+aKey} className="rk"><span>{hLab(h.h)}</span><div className="tr"><i className="growx" style={{width:h.gin/top.gin*100+'%',animationDelay:i*80+'ms'}}/></div><b>{N(h.gin)}</b></div>)}</div>
-            {top&&<Insight><b>{hLab(top.h)} to {hLab(top.h+1)}</b> is the busiest hour, with {P(top.gin,t.gin).toFixed(0)}% of all groups. Schedule floor staff around it.</Insight>}</Card>
-          <Card cls="s12" i={2}><div className="ch"><div><h3>Typical week</h3><p>Average Group IN by weekday and hour, last 28 full days</p></div></div><Heat key={store+theme} store={store}/></Card>
-        </div>
-      </Section>
-
-      <Section id="sec-stay" title="Group stay and bounce" sub="Matched by body re-identification at exit. Stay is more than 5 minutes; bounce is 5 minutes or less.">
-        <div className="grid">
-          <Card cls="s5" i={0}><div className="ch"><div><h3>Visit duration</h3><p>Group level, first member in to last member out</p></div></div>
-            <div className="big2"><div><div className="n"><Num v={stP} fmt={pf}/></div><div className="l"><i className="sw" style={{background:'var(--c1)',margin:0}}/>Stay (&gt; 5 min)</div></div>
-              <div><div className="n"><Num v={bP} fmt={pf}/></div><div className="l"><i className="sw" style={{background:'var(--c2)',margin:0}}/>Bounce (≤ 5 min)</div></div></div>
-            <div className="stk" key={aKey}><i className="growx" style={{width:stP+'%',background:'var(--c1)'}}/><i className="growx" style={{width:bP+'%',background:'var(--c2)',animationDelay:'.15s'}}/></div>
-            <p className="note"><b>{N(t.matched)}</b> of {N(t.gout)} exited groups were matched to their entry. <b>{N(t.gout-t.matched)}</b> unmatched groups and staff are excluded. Quick purchases with a bag (<b>{N(t.quick)}</b>) count as converted, not bounce.</p></Card>
-          <Card cls="s7" i={1}><div className="ch"><div><h3>Bounce rate by hour</h3><p>Peak-hour bounce can mean customers were not attended</p></div>
-            <div className="legend"><span><i style={{background:'var(--c1)'}}/>Bounce %</span><span><i style={{background:'var(--c2)'}}/>Above average + 5 pts</span></div></div>
-            <BarChart key={aKey} labels={cur.hours.map(h=>hShort(h.h))} values={br} fmt={v=>Math.round(v)+'%'} avg={avgB} hl={v=>v>avgB+5} max={60} aria="Bounce rate by hour"
-              tips={cur.hours.map((h,i)=><><div className="t">{hLab(h.h)} – {hLab(h.h+1)}</div><Row n="Bounce rate" v={pf(br[i])}/><Row n="Bounced groups" v={N(h.bounce)}/><Row n="Matched groups" v={N(h.matched)}/></>)}/>
-            {worst&&<Insight>Bounce is highest at <b>{hLab(worst.h)}</b> ({Math.round(worst.v)}%), {Math.round(worst.v-avgB)} pts above the period average. Check whether customers were attended during this hour.</Insight>}</Card>
-        </div>
-      </Section>
-
-      <Section id="sec-conv" title="Conversion" sub="Groups leaving with a Celekt bag or box and no bag at entry, divided by groups that exited.">
-        <div className="grid">
-          <Card cls="s5" i={0}><div className="ch"><div><h3>Conversion funnel</h3><p>Camera-detected, validate against POS bills</p></div></div>
-            <div style={{display:'flex',alignItems:'baseline',gap:10,marginBottom:10,flexWrap:'wrap'}}><span style={{fontSize:44,fontWeight:700,letterSpacing:'-.03em'}}><Num v={cvP} fmt={pf}/></span><Delta cur={cvP} prev={prevConv} lab={lab}/></div>
-            <div className="funnel" key={aKey}>{[['Groups exited',t.gout,'var(--c1)','#fff','Base for conversion'],['Left with a bag',wb,'#3fc3bb','#06201f','Celekt bag or box seen at exit'],['Carried one in',t.bagEntry,'#a6e3de','#06201f','Bag already at entry, excluded'],['Converted',t.conv,'#f7c027','#2a1f00','Bag at exit and none at entry']].map(([n,v,c,tc,s],i)=>
-              <div key={n} className="fn"><div>{n}<small>{s}</small></div><div className="bar2 growx" style={{width:Math.max(8,v/Math.max(1,t.gout)*100)+'%',background:c,color:tc,animationDelay:i*110+'ms'}}>{N(v)}</div></div>)}</div></Card>
-          <Card cls="s7" i={1}><div className="ch"><div><h3>{single?'Conversion by hour':'Conversion by day'}</h3><p>Converted groups ÷ exited groups</p></div></div>
-            <LineChart key={aKey} labels={lbs} tips={tips} h={230} fmt={v=>Math.round(v)+'%'} yMax={Math.max(40,Math.max(...cvS))} aria="Conversion rate" series={[{name:'Conversion',color:'var(--c1)',values:cvS}]}/>
-            <p className="note">Phones carried without a bag are missed by the camera. POS bills divided by groups remains the most accurate figure; use this as validation.</p></Card>
-        </div>
-      </Section>
-
-      <Section id="sec-audience" title="Audience" sub="Individuals, not groups. Faces are never stored, only the predicted gender.">
-        <div className="grid">
-          <Card cls="s5" i={0}><div className="ch"><div><h3>Male / Female ratio</h3><p>Male % = male ÷ (male + female)</p></div></div>
-            <div className="big2"><div><div className="n"><Num v={P(t.male,mf)} fmt={pf}/></div><div className="l"><i className="sw" style={{background:'var(--c1)',margin:0}}/>Male</div></div>
-              <div><div className="n"><Num v={P(t.female,mf)} fmt={pf}/></div><div className="l"><i className="sw" style={{background:'var(--c2)',margin:0}}/>Female</div></div></div>
-            <div className="stk" key={aKey}>{gp.map(([n,v,c],i)=><i key={n} className="growx" title={n} style={{width:v/tot*100+'%',background:c,animationDelay:i*90+'ms'}}/>)}</div>
-            <div className="legend" style={{marginTop:14,gap:'8px 18px'}}>{gp.map(([n,v,c])=><span key={n}><i style={{background:c}}/>{n} <b style={{color:'var(--ink)'}}>{N(v)}</b> · {(v/tot*100).toFixed(1)}%</span>)}</div>
-            <p className="note">Child is under 12 (InsightFace age). Unknown means no face was visible and the body-based fallback was not confident.</p></Card>
-          <Card cls="s7" i={1}><div className="ch"><div><h3>{single?'Gender mix by hour':'Gender mix by day'}</h3><p>Share of individuals</p></div>
-            <div className="legend">{gp.map(([n,,c])=><span key={n}><i style={{background:c}}/>{n}</span>)}</div></div>
-            <StackChart key={aKey} labels={single?gs.map(g=>hShort(g.h)):cur.days.map(d=>fmtD(d.date))} aria="Gender mix" series={[['male','var(--c1)'],['female','var(--c2)'],['child','var(--c3)'],['unknown','var(--cn)']].map(([k,c])=>({values:frac(k),color:c}))}
-              tips={gs.map((g,i)=><><div className="t">{tips[i]}</div>{[['var(--c1)','Male','male'],['var(--c2)','Female','female'],['var(--c3)','Child','child'],['var(--cn)','Unknown','unknown']].map(([c,n,k])=><Row key={k} c={c} n={n} v={N(g[k])+' · '+pf(P(g[k],g.win))}/>)}</>)}/></Card>
-        </div>
-      </Section>
-
-      <Timing cur={cur} aKey={aKey}/>
-      <Report cur={cur} single={single}/>
-      <footer>Sample data generated in the browser for design review. Connect the SQLite event store to replace it.</footer>
-    </main>
-    {tip&&<div className="tip" role="tooltip" style={{...px,top:tip.y>140?tip.y-12:tip.y+18,transform:tip.y>140?'translateY(-100%)':'none'}}>{tip.c}</div>}
-  </div></TipCtx.Provider>;
+ const [now,setNow]=useState(Date.now),[range,setRange]=useState('today'),[custom,setCustom]=useState(()=>({from:istDate(),to:istDate()})),[draft,setDraft]=useState(()=>({from:istDate(),to:istDate()}));
+ const [camera,setCamera]=useState('CAM-01'),[cameras,setCameras]=useState(['CAM-01']),[result,setResult]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[navOpen,setNavOpen]=useState(false),[theme,setTheme]=useState(document.documentElement.dataset.theme||'light'),[tip,setTip]=useState(null);
+ const side=useRef(null),menu=useRef(null),dates=rangeDates(range,custom,now),key=camera+'|'+dates.from+'|'+dates.to;
+ const tipApi=useMemo(()=>({show:(content,event)=>setTip({content,x:event.clientX,y:event.clientY}),hide:()=>setTip(null)}),[]);
+ useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[]);
+ useEffect(()=>{
+  if(!navOpen)return;const old=document.body.style.overflow;document.body.style.overflow='hidden';side.current?.querySelector('button')?.focus();
+  const keys=e=>{if(e.key==='Escape')setNavOpen(false);if(e.key==='Tab'){const buttons=[...side.current.querySelectorAll('button')],first=buttons[0],last=buttons.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};
+  const query=matchMedia('(min-width:901px)'),resize=()=>{if(query.matches)setNavOpen(false);};document.addEventListener('keydown',keys);query.addEventListener('change',resize);
+  return()=>{document.body.style.overflow=old;document.removeEventListener('keydown',keys);query.removeEventListener('change',resize);menu.current?.focus();};
+ },[navOpen]);
+ useEffect(()=>{
+  let stopped=false,busy=false,first=true;const controller=new AbortController();
+  async function refresh(){if(busy)return;busy=true;
+   try{
+    const reports=[];
+    for(let start=0;start<dates.dates.length;start+=4){const page=await Promise.all(dates.dates.slice(start,start+4).map(date=>request('dashboard/daily?'+new URLSearchParams({camera_id:camera,date}),{signal:controller.signal})));reports.push(...page);}
+    const summary=await request('dashboard/summary?'+new URLSearchParams({camera_id:camera,source_kind:'live'}),{signal:controller.signal});
+    if(!stopped){setResult({key,reports,summary});setError('');}
+    if(first){const discovery=await request('dashboard/cameras?source_kind=live',{signal:controller.signal});if(!stopped)setCameras(discovery.camera_ids||[]);first=false;}
+   }catch(e){if(!stopped)setError(e.message);}finally{busy=false;if(!stopped)setLoading(false);}
+  }
+  setLoading(true);void refresh();const timer=setInterval(refresh,range==='today'?2000:15000);
+  return()=>{stopped=true;controller.abort();clearInterval(timer);};
+ },[key,camera,range,dates.from,dates.to]);
+ const current=result?.key===key?result:null,reports=current?.reports||[],summary=current?.summary,total=reports.length?aggregateDaily(reports):null;
+ const rows=chartRows(reports),quality=reports.flatMap(day=>day.quality_issues||[]);
+ const snapshot=summary?.snapshot,sessionInDate=dates.from===dates.to&&snapshot&&istDate(Date.parse(snapshot.observed_at))===dates.from;
+ const state=sessionInDate?snapshot.state:null,gender=sessionInDate?snapshot.manual_demographics:null;
+ const c=total?.counts,male=gender?.male,female=gender?.female,unknown=gender?.undisclosed,genderTotal=gender?male+female+unknown:null;
+ const navigate=id=>{setNavOpen(false);document.getElementById(id)?.scrollIntoView({behavior:'smooth'});};
+ const apply=()=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(draft.from)||!/^\d{4}-\d{2}-\d{2}$/.test(draft.to)||draft.from>draft.to||draft.to>istDate(now)||Date.parse(draft.to)-Date.parse(draft.from)>91*86400000){setError('Choose a valid date range of 92 days or fewer, ending today or earlier.');return;}setCustom(draft);};
+ function download(){const headers=['Date','Store ID','Camera','Group IN','Group OUT','Walk-IN','Walk-OUT','People inside (estimated)','Last updated'];const data=reports.map(day=>[day.period.business_date,day.store_id,camera,day.counts.in_groups,day.counts.out_groups,day.counts.walk_ins,day.counts.walk_outs,day.counts.people_inside,day.last_updated_at]);const csv=[headers,...data].map(row=>row.map(cell=>'"'+String(cell??'').replaceAll('"','""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=`celekt-${camera}-${dates.from}-to-${dates.to}.csv`;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ return <TipCtx.Provider value={tipApi}><div className="app">
+  {navOpen&&<button className="nav-backdrop" aria-label="Close navigation overlay" tabIndex={-1} onClick={()=>setNavOpen(false)}/>}
+  <aside id="dashboard-sidebar" ref={side} className={'side'+(navOpen?' is-open':'')} role={navOpen?'dialog':undefined} aria-modal={navOpen||undefined} aria-label="Dashboard navigation"><button type="button" className="side-close" aria-label="Close navigation" onClick={()=>setNavOpen(false)}>×</button><div className="brand"><img src={LOGO} alt="Celekt logo"/><div><b>Celekt</b><span>Store Analytics</span></div></div><nav className="nav" aria-label="Sections"><div className="nav-l">Dashboard</div>{NAV.map(([icon,label,id])=><button key={id} onClick={()=>navigate(id)}><svg viewBox="0 0 24 24">{ICON[icon]}</svg>{label}</button>)}</nav><div className="cam"><b>UAT database</b>{user.store_id}<br/>{error?'Connection needs attention':loading?'Loading…':'Connected to UAT'}</div></aside>
+  <main><header className="top"><button ref={menu} type="button" className="iconbtn mobile-menu" aria-label="Open navigation" aria-expanded={navOpen} aria-controls="dashboard-sidebar" onClick={()=>setNavOpen(true)}>☰</button><div><h1>Store overview</h1><p>{dates.from}{dates.to!==dates.from?' to '+dates.to:''} · IST</p></div><div className="ctrls"><select className="sel" aria-label="Camera" value={camera} onChange={e=>setCamera(e.target.value)}>{[...new Set([camera,...cameras])].map(id=><option key={id}>{id}</option>)}</select><div className="seg" aria-label="Date range">{RANGES.map(([value,label])=><button key={value} aria-pressed={range===value} onClick={()=>setRange(value)}>{label}</button>)}</div><div className="user"><div className="nm">{user.name}<small>{user.store_id}</small></div><button aria-label="Sign out" onClick={onLogout}>Sign out</button></div><button className="iconbtn" aria-label="Toggle dark mode" onClick={()=>{const next=theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;setTheme(next);}}>◐</button></div></header>
+  {range==='custom'&&<div className="custom"><label>From<input type="date" max={istDate(now)} value={draft.from} onChange={e=>setDraft({...draft,from:e.target.value})}/></label><label>To<input type="date" min={draft.from} max={istDate(now)} value={draft.to} onChange={e=>setDraft({...draft,to:e.target.value})}/></label><button className="btn" onClick={apply}>Apply</button></div>}
+  {error&&<div role="alert" className="lg-alert">{error}. Last successfully loaded values remain visible.</div>}
+  <p className="note">UAT database · {camera} · Last received: {time(total?.updated)} · {range==='today'?'refreshes every 2 seconds':'historical dates refresh every 15 seconds'}</p>
+  <Section id="sec-overview" title="Customer footfall" sub="Group counts are separate from individual people. Values come from saved UAT records."><div className="grid">{[['Group IN',c?.in_groups,'a'],['Group OUT',c?.out_groups,'b']].map(([label,value,color])=><Card key={label} cls={'hero s6 '+color}><div className="lab">{label}</div><div className="num">{number(value)}</div><div className="meta">Selected date range</div></Card>)}</div><div className="subhead">Individual counts</div><Metrics items={[["Walk-IN",number(c?.walk_ins),'Individual entries'],['Walk-OUT',number(c?.walk_outs),'Individual exits'],[dates.to===istDate(now)?'People inside':'People inside at period end',number(total?.inside),'Backend estimate · entries less exits'],['Avg group size',c?.in_groups>0&&c?.walk_ins!=null?(c.walk_ins/c.in_groups).toFixed(2):'Unavailable','Individual entries ÷ group entries']]}/>{quality.length>0&&<p className="err">{[...new Set(quality)].join(' ')}</p>}<p className="note">Counting policy: {summary?.staff_included?'UAT reports staff included. Customer-only exclusion is not confirmed.':'Employee/guard exclusion is not verified by this frontend.'}</p></Section>
+  <Section id="sec-live" title="Live camera" sub="Video is relayed by UAT. Playback does not generate analytics in this frontend."><div className="grid"><Card cls="s8"><Camera key={camera} camera={camera}/></Card><Card cls="s4"><h3>Store floor heatmap</h3><p className="note">Unavailable: the current UAT API does not supply customer coordinates or zone dwell measurements.</p></Card></div></Section>
+  <Section id="sec-footfall" title="Footfall trends" sub={reports.length===1?'Cumulative group counts through the day':'Daily group totals for the selected dates'}><Card>{rows.length?<LineChart labels={rows.map(row=>row.label)} series={[{name:'Group IN',color:'var(--c1)',values:rows.map(row=>row.in)},{name:'Group OUT',color:'var(--c2)',values:rows.map(row=>row.out)}]} aria="UAT group entries and exits"/>:<p className="note">{loading?'Loading saved counts…':'No valid footfall points were returned.'}</p>}</Card></Section>
+  <Section id="sec-stay" title="Group stay and bounce" sub="Latest reporting session only. The existing API does not provide full-day or date-range outcome aggregates."><Metrics items={[["Stay count",number(state?.stay_groups),'Completed matched groups > 300 seconds'],['Bounce count',number(state?.bounce_groups),'Completed matched groups ≤ 300 seconds'],['Stay rate',state?percentage(state.stay_groups,state.completed_matched_groups):'Unavailable','Stayed ÷ completed matched groups'],['Bounce rate',state?percentage(state.bounce_groups,state.completed_matched_groups):'Unavailable','Bounced ÷ completed matched groups']]}/><p className="note">{sessionInDate?`Session ${snapshot.session_id} · observed ${time(snapshot.observed_at)}`:'No matching summary for the selected date. Historical group outcomes are unavailable.'} Average visit duration is not supplied by this API.</p></Section>
+  <Section id="sec-conv" title="Conversion" sub="Unavailable: the existing UAT API does not supply confirmed purchase or bag outcomes."><Card><p>No conversion values are generated or inferred from stay duration.</p></Card></Section>
+  <Section id="sec-audience" title="Audience" sub="Supplied aggregate demographics from the latest reporting session, independent of crossing counts."><Metrics items={[["Male",number(male),gender?percentage(male,genderTotal)+' of supplied counts':'Not supplied'],['Female',number(female),gender?percentage(female,genderTotal)+' of supplied counts':'Not supplied'],['Unknown',number(unknown),gender?percentage(unknown,genderTotal)+' of supplied counts':'Not supplied'],['Male / Female',gender&&male+female>0?percentage(male,male+female)+' / '+percentage(female,male+female):'Unavailable','Ratio excludes Unknown']]}/><p className="note">{gender?`${gender.source} · ${gender.period}`:'No demographics available for the selected date. Child and age counts are not supplied.'}</p></Section>
+  <Section id="sec-hours" title="Store opening and closing" sub="Scheduled hours supplied by UAT. Actual shutter opening/closing events are not supplied."><Metrics items={[["Scheduled opening",reports.at(-1)?.period?.open_time||'Unavailable','IST'],['Scheduled closing',reports.at(-1)?.period?.close_time||'Unavailable','IST'],['Late opening','Unavailable','Actual opening time required'],['Early closing','Unavailable','Actual closing time required']]}/></Section>
+  <Section id="sec-report" title="Date-wise report" sub={<button className="btn" disabled={!reports.length} onClick={download}>Download CSV</button>}><Card><div className="tw"><table><thead><tr>{['Date','Group IN','Group OUT','Walk-IN','Walk-OUT','People inside estimate'].map(label=><th key={label}>{label}</th>)}</tr></thead><tbody>{reports.map(day=><tr key={day.period.business_date}><td>{day.period.business_date}</td>{['in_groups','out_groups','walk_ins','walk_outs','people_inside'].map(field=><td key={field}>{number(day.counts[field])}</td>)}</tr>)}</tbody></table></div></Card></Section>
+  <footer>Saved UAT records · {user.store_id} · {camera} · Asia/Kolkata</footer></main>
+  {tip&&<div role="tooltip" className="tip" style={{left:Math.min(tip.x+12,innerWidth-270),top:Math.max(10,tip.y-100)}}>{tip.content}</div>}
+ </div></TipCtx.Provider>;
 }
