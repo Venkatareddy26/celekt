@@ -25,6 +25,8 @@ function useFitToScreen() {
       const root = document.documentElement
       root.style.zoom = z === 1 ? '' : String(z)
       root.style.setProperty('--fit-h', `${h / z}px`)
+      // Icons shrink with the page on smaller laptops; boost them back up so they stay readable.
+      root.style.setProperty('--ib', String(1 / z))
       root.classList.toggle('fit', fit)
     }
     apply()
