@@ -1,7 +1,7 @@
-import { useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import {
   House, Video, Users, UsersRound, Clock, Target, Store, Grid2x2Plus, ChartColumnBig, Bell, User,
-  Settings, ChevronDown, CalendarDays, Camera, LogOut, Handshake,
+  Settings, ChevronDown, CalendarDays, Camera, Pause, VolumeX, LogOut, Handshake,
   ChartColumn, ChartNoAxesColumn, MapPin, Hourglass, Filter, ClipboardList, Layers, Crown, Plus,
   ArrowUp, ArrowDown, ArrowRight, Menu,
 } from 'lucide-react'
@@ -21,10 +21,11 @@ function useFitToScreen() {
     const apply = () => {
       const w = window.innerWidth, h = window.innerHeight
       const fit = w >= 1200 && h >= 650
-      const z = fit ? Math.max(0.35, Math.min(1.5, h / 1000, w / 1280)) : 1
+      const z = fit ? Math.max(0.35, Math.min(1, w / 1536, h / 1024)) : 1
       const root = document.documentElement
       root.style.zoom = z === 1 ? '' : String(z)
       root.style.setProperty('--fit-h', `${h / z}px`)
+      root.style.setProperty('--fit-w', '1536px')
       root.classList.toggle('fit', fit)
     }
     apply()
@@ -204,12 +205,28 @@ function CamScene({ v = 0 }) {
 }
 
 function Cameras() {
+  const [now, setNow] = useState(new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(id)
+  }, [])
   return (
     <Card icon={Camera} title="Live Cameras (4)" extra={<span className="live"><i />Live</span>}>
       <div className="cams">
-        <div className="cam reference-camera"><CamScene v={0} /></div>
+        <div className="cam reference-camera">
+          <CamScene v={0} />
+          <span className="ts">CAM-01 <span className="sepr">|</span> Dec 23, 2026 &nbsp; {now.toLocaleTimeString('en-GB')}</span>
+          <div className="ctl">
+            <span><Pause size={14} fill="#fff" /></span><span><Camera size={14} /></span><span><VolumeX size={14} /></span>
+          </div>
+          <div className="camsel">CAM-01 <ChevronDown size={14} /></div>
+        </div>
         <div className="thumbs">
-          {[1, 2, 3].map(v => <div key={v} className="cam reference-camera"><CamScene v={v} /></div>)}
+          {[1, 2, 3].map(v => (
+            <div key={v} className="cam reference-camera">
+              <CamScene v={v} />
+            </div>
+          ))}
         </div>
       </div>
     </Card>

@@ -152,16 +152,18 @@ header p { margin-top: 5px; font-size: 13.5px; color: #2c3d42; white-space: nowr
 .cams { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 20%; gap: 10px; }
 .cam { position: relative; overflow: hidden; border-radius: 8px; background: #2f3a41; min-height: 0; }
 .cam .scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
-.cam .scene-1 { object-position: 22% center; filter: saturate(.86) brightness(.92); }
-.cam .scene-2 { object-position: 70% center; filter: saturate(.9) brightness(.88); }
-.cam .scene-3 { object-position: right center; filter: saturate(.82) brightness(.9); }
+.cam.reference-camera .scene { object-fit: contain; object-position: center; background: #142e32; }
+.cam .scene-1 { object-position: 22% 72%; filter: saturate(.86) brightness(.92); }
+.cam .scene-2 { object-position: 70% 72%; filter: saturate(.9) brightness(.88); }
+.cam .scene-3 { object-position: right 72%; filter: saturate(.82) brightness(.9); }
 .thumbs { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 7px; min-height: 0; }
-.ts { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 5px; background: rgba(0,0,0,.62); color: #fff; font-size: 11.5px; font-weight: 600; }
+.cam .scene { z-index: 0; }
+.ts { position: absolute; z-index: 2; left: 8px; top: 8px; padding: 3px 8px; border-radius: 5px; background: rgba(0,0,0,.62); color: #fff; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .sepr { opacity: .6; margin: 0 4px; }
-.ctl { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 6px; }
+.ctl { position: absolute; z-index: 2; left: 8px; bottom: 8px; display: flex; gap: 6px; }
 .ctl span { width: 32px; height: 28px; border-radius: 7px; background: rgba(0,0,0,.68); color: #fff; display: grid; place-items: center; }
-.camsel { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 7px; background: rgba(0,0,0,.72); color: #fff; font-size: 12.5px; font-weight: 600; }
-.tag { position: absolute; left: 6px; bottom: 6px; display: flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 5px; background: rgba(0,0,0,.68); color: #fff; font-size: 11px; font-weight: 600; }
+.camsel { position: absolute; z-index: 2; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 7px; background: rgba(0,0,0,.72); color: #fff; font-size: 12.5px; font-weight: 600; }
+.tag { position: absolute; z-index: 2; left: 6px; bottom: 6px; display: flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 5px; background: rgba(0,0,0,.68); color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .tag i { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
 
 /* ============ Store status ============ */
@@ -247,7 +249,7 @@ header p { margin-top: 5px; font-size: 13.5px; color: #2c3d42; white-space: nowr
 .zt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; font-size: 13.5px; white-space: nowrap; }
 .ztn { min-width: 118px; }
 .ztb { position: relative; height: 22px; border-radius: 4px; background: #eaf6f4; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; }
-.ztb i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: #d3efea; }
+.ztb i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #a8e0d8, #5fc4b5); }
 .ztb b { position: relative; font-family: var(--cond); font-size: 16px; }
 
 /* ============ Store performance ============ */
@@ -289,7 +291,7 @@ tr.cur td:last-child { border-radius: 0 6px 6px 0; }
 .s4 { background: #e0f5ee; } .s4 svg:first-child { color: var(--up); }
 
 /* ============ Desktop: fit the whole dashboard in the window ============ */
-html.fit #root { height: var(--fit-h); }
+html.fit #root { width: var(--fit-w); height: var(--fit-h); margin-inline: auto; }
 html.fit aside { height: var(--fit-h); }
 html.fit main {
   height: var(--fit-h); overflow-y: auto; padding-top: 48px;
