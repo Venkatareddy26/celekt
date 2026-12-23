@@ -99,8 +99,7 @@ const NAV = [
   [ChartColumnBig, 'Reports', 'chev'], [Bell, 'Alerts', 'badge'], [User, 'Access Roles'], [Settings, 'Settings'],
 ]
 
-function Sidebar({ open, onClose }) {
-  const [active, setActive] = useState('Overview')
+function Sidebar({ open, active, onSelect, onClose }) {
   return (
     <aside className={open ? 'open' : ''}>
       <svg className="side-waves" viewBox="0 0 200 400" preserveAspectRatio="none" aria-hidden="true">
@@ -116,12 +115,13 @@ function Sidebar({ open, onClose }) {
       </div>
       <nav>
         {NAV.map(([Icon, label, extra]) => (
-          <a key={label} className={active === label ? 'on' : ''} onClick={() => { setActive(label); onClose() }}>
+          <button type="button" key={label} className={active === label ? 'on' : ''} aria-current={active === label ? 'page' : undefined}
+            onClick={() => { onSelect(label); onClose() }}>
             <Icon size={20} strokeWidth={2} />
             {label}
             {extra === 'chev' && <ChevronDown size={18} className="chev" />}
             {extra === 'badge' && <span className="badge">3</span>}
-          </a>
+          </button>
         ))}
       </nav>
       <hr className="side-div" />
@@ -141,14 +141,14 @@ function Sidebar({ open, onClose }) {
   )
 }
 
-function Header({ onMenu }) {
+function Header({ onMenu, title = 'Store Overview', description = 'Real-time footfall, customer behaviour, and store performance insights.' }) {
   const [range, setRange] = useState('Today')
   return (
     <header>
       <button className="menu-btn" aria-label="Open menu" onClick={onMenu}><Menu size={22} /></button>
       <div className="hl">
-        <h1>Store Overview</h1>
-        <p>Real-time footfall, customer behaviour, and store performance insights.</p>
+        <h1>{title}</h1>
+        <p>{description}</p>
       </div>
       <div className="sel"><Store size={19} color={T.teal} />Celekt 1 - Mathapur<ChevronDown size={17} className="chev" /></div>
       <div className="sel"><Video size={19} color={T.teal} />All Cameras<ChevronDown size={17} className="chev" /></div>
@@ -508,25 +508,94 @@ function Summary() {
   )
 }
 
+const SECTION_DESCRIPTIONS = {
+  'Live & Floor': 'View live camera feeds and current store occupancy.',
+  Footfall: 'Explore customer traffic by hour, day, and store zone.',
+  'Stay & Bounce': 'See visit duration, bounce rate, and time spent in each zone.',
+  Conversion: 'Track the visitor journey from store entry to conversion.',
+  Audience: 'Review the audience profile for the selected store.',
+  'Store Hours': 'See the busiest trading hours and daily store totals.',
+  'Zone Analytics': 'Compare footfall and average time across store zones.',
+  Reports: 'Review multi-store performance and daily summaries.',
+  Alerts: 'Review recent store activity alerts and insights.',
+  'Access Roles': 'Review the roles available for this analytics workspace.',
+  Settings: 'Review the selected store and dashboard preferences.',
+}
+
+function DetailCard({ icon, title, rows }) {
+  return (
+    <Card icon={icon} title={title}>
+      <div className="detail-list">
+        {rows.map(([label, value]) => (
+          <div className="detail-row" key={label}>
+            <span>{label}</span><b>{value}</b>
+          </div>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+function SectionContent({ active }) {
+  switch (active) {
+    case 'Live & Floor':
+      return <div className="section-grid section-live"><Cameras /><Status /></div>
+    case 'Footfall':
+      return <div className="section-grid"><Trend /><Heatmap /><Zones /></div>
+    case 'Stay & Bounce':
+      return <div className="section-grid"><Behaviour /><TimeByZone /></div>
+    case 'Conversion':
+      return <div className="section-grid"><Funnel /><Behaviour /></div>
+    case 'Audience':
+      return <div className="section-grid section-single"><Audience /></div>
+    case 'Store Hours':
+      return <div className="section-grid"><Busiest /><Summary /></div>
+    case 'Zone Analytics':
+      return <div className="section-grid"><Heatmap /><Zones /><TimeByZone /></div>
+    case 'Reports':
+      return <div className="section-grid"><Performance /><Trend /><Summary /><Busiest /></div>
+    case 'Alerts':
+      return <div className="section-grid section-single"><Alerts /></div>
+    case 'Access Roles':
+      return <div className="section-grid section-single"><DetailCard icon={User} title="Workspace roles" rows={[
+        ['Admin', 'Full access'], ['Store Manager', 'Store analytics and cameras'], ['Analyst', 'Reports and summaries'],
+      ]} /></div>
+    case 'Settings':
+      return <div className="section-grid section-single"><DetailCard icon={Settings} title="Dashboard preferences" rows={[
+        ['Active store', 'Celekt 1 - Mathapur'], ['Time zone', 'Asia/Kolkata'], ['Date range', 'Today'], ['Alerts', 'Enabled'],
+      ]} /></div>
+    default:
+      return null
+  }
+}
+
 /* ---------- page ---------- */
 export default function App() {
   useFitToScreen()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [active, setActive] = useState('Overview')
+  const navigate = label => {
+    setActive(label)
+    document.querySelector('main')?.scrollTo({ top: 0 })
+    window.scrollTo({ top: 0 })
+  }
   return (
     <>
-      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <Sidebar open={menuOpen} active={active} onSelect={navigate} onClose={() => setMenuOpen(false)} />
       {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
-      <main>
+      <main className={active === 'Overview' ? 'overview-view' : 'section-view'}>
         <svg className="top-waves" viewBox="0 0 1400 140" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 70 C260 0 460 130 720 60 S1160 0 1400 50 V0 H0Z" fill="#cdeeea" opacity=".7" />
           <path d="M0 35 C300 100 540 0 840 45 S1210 95 1400 15 V0 H0Z" fill="#b9e7e1" opacity=".45" />
         </svg>
-        <Header onMenu={() => setMenuOpen(true)} />
-        <Kpis />
-        <div className="row r2"><Cameras /><Status /><Alerts /></div>
-        <div className="row r3"><Trend /><Heatmap /><Zones /></div>
-        <div className="row r4"><Behaviour /><Funnel /><Audience /><TimeByZone /></div>
-        <div className="row r5"><Performance /><Busiest /><Summary /></div>
+        <Header title={active === 'Overview' ? 'Store Overview' : active} description={SECTION_DESCRIPTIONS[active] || 'Real-time footfall, customer behaviour, and store performance insights.'} onMenu={() => setMenuOpen(true)} />
+        {active === 'Overview' ? <>
+          <Kpis />
+          <div className="row r2"><Cameras /><Status /><Alerts /></div>
+          <div className="row r3"><Trend /><Heatmap /><Zones /></div>
+          <div className="row r4"><Behaviour /><Funnel /><Audience /><TimeByZone /></div>
+          <div className="row r5"><Performance /><Busiest /><Summary /></div>
+        </> : <SectionContent active={active} />}
       </main>
     </>
   )

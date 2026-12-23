@@ -53,15 +53,16 @@ aside > .side-waves { position: absolute; left: 0; bottom: 0; width: 100%; heigh
 .ver { margin-left: auto; align-self: flex-start; margin-top: 3px; background: #22b3a6; border-radius: 7px; padding: 1px 7px; font-size: 11px; font-weight: 600; }
 
 nav { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; }
-nav a {
+nav a, nav button {
   display: flex; align-items: center; gap: 12px;
   padding: 8px 12px; border-radius: 10px;
   font-size: 15px; font-weight: 500; color: #fff;
-  cursor: pointer; user-select: none;
+  cursor: pointer; user-select: none; width: 100%; text-align: left;
+  border: 0; background: transparent;
 }
-nav a:hover { background: rgba(255,255,255,.1); }
-nav a.on { background: #c8f1eb; color: #0a4f4b; font-weight: 700; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-nav a svg { flex: none; }
+nav a:hover, nav button:hover { background: rgba(255,255,255,.1); }
+nav a.on, nav button.on { background: #c8f1eb; color: #0a4f4b; font-weight: 700; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+nav a svg, nav button svg { flex: none; }
 .chev { margin-left: auto; flex: none; }
 .badge { margin-left: auto; width: 21px; height: 21px; border-radius: 50%; background: var(--red); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
 
@@ -296,6 +297,26 @@ html.fit main {
   grid-template-rows: auto minmax(104px, 1.2fr) minmax(190px, 2.2fr) minmax(165px, 1.8fr) minmax(140px, 1.5fr) minmax(145px, 1.6fr);
 }
 
+/* Individual navigation views keep their own content and can scroll naturally. */
+.section-view { gap: 18px; padding-bottom: 28px; }
+.section-grid {
+  width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 14px; align-content: start;
+}
+.section-grid > .card { min-height: 300px; }
+.section-grid .section-grid { min-width: 0; }
+.section-grid.section-live { grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr); }
+.section-grid.section-live .card:first-child { min-height: 340px; }
+.section-grid.section-single { max-width: 900px; grid-template-columns: minmax(0, 1fr); }
+.section-view .cams { min-height: 250px; }
+.section-view .status { min-height: 240px; }
+.detail-list { display: flex; flex-direction: column; gap: 10px; }
+.detail-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border-radius: 9px; background: #f3f8f7; font-size: 14px; }
+.detail-row b { color: var(--teal-d); text-align: right; }
+html.fit #root:has(main.section-view) { height: auto; min-height: var(--fit-h); }
+html.fit aside { height: var(--fit-h); }
+html.fit main.section-view { display: flex; height: auto; min-height: var(--fit-h); overflow: visible; }
+
 /* ============ Natural-height layout (tablet, phone, short screens) ============ */
 html:not(.fit) .kpi { min-height: 118px; }
 html:not(.fit) .cams { min-height: 230px; }
@@ -353,6 +374,7 @@ html:not(.fit) .sum > div { padding: 12px 4px; }
   .zt { font-size: 13px; }
   .ztn { min-width: 104px; }
   .al { flex-wrap: wrap; }
+  .section-grid, .section-grid.section-live { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 380px) {
