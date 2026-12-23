@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   House, Video, Users, UsersRound, Clock, Target, Store, Grid2x2Plus, ChartColumnBig, Bell, User,
   Settings, ChevronDown, CalendarDays, Camera, Pause, VolumeX, LogOut, Handshake,
@@ -10,35 +10,6 @@ import {
 const T = {
   teal: '#0d9488', tealD: '#065f5b', mint: '#7fd5cb', orange: '#f59e0b',
   red: '#e11d48', purple: '#7c3aed', green: '#16a34a', gray: '#b9c3c8', pink: '#ef6aa0',
-}
-
-/* ---------- hooks ---------- */
-// Laptop/desktop on every screen: scale the whole dashboard to fill the
-// window exactly (no scroll, no tablet layout), whatever the display size
-// or Windows display scaling.
-function useFitToScreen() {
-  useLayoutEffect(() => {
-    const apply = () => {
-      const w = window.innerWidth, h = window.innerHeight
-      const fit = w >= 1200 && h >= 650
-      const z = fit ? Math.max(0.35, Math.min(1, w / 1536, h / 1024)) : 1
-      const root = document.documentElement
-      root.style.zoom = z === 1 ? '' : String(z)
-      root.style.setProperty('--fit-h', `${h / z}px`)
-      root.style.setProperty('--fit-w', '1536px')
-      root.classList.toggle('fit', fit)
-    }
-    apply()
-    // Re-check once the window has settled: some browsers report a provisional size at startup.
-    const raf = requestAnimationFrame(apply)
-    const late = setTimeout(apply, 300)
-    window.addEventListener('resize', apply)
-    return () => {
-      cancelAnimationFrame(raf)
-      clearTimeout(late)
-      window.removeEventListener('resize', apply)
-    }
-  }, [])
 }
 
 /* ---------- small pieces ---------- */
@@ -579,7 +550,6 @@ function SectionContent({ active }) {
 
 /* ---------- page ---------- */
 export default function App() {
-  useFitToScreen()
   const [menuOpen, setMenuOpen] = useState(false)
   const [active, setActive] = useState('Overview')
   const navigate = label => {
