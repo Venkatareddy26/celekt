@@ -421,27 +421,3 @@ html:not(.fit) .table-wrap { overflow-x: auto; }
   html:not(.fit) .sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 html:not(.fit) .sel.icon-btn { flex: none; }
-
-/* ===== Icon sizing: larger base sizes, boosted by --ib when the page is scaled down ===== */
-:root { --ib: 1; }
-nav a > svg:first-child, nav button > svg:first-child { width: calc(22px * var(--ib)); height: calc(22px * var(--ib)); }
-nav a .chev, nav button .chev, .admin .chev, .sel .chev { width: calc(18px * var(--ib)); height: calc(18px * var(--ib)); }
-.brand img { width: calc(42px * var(--ib)); height: calc(42px * var(--ib)); }
-.card h3 .ic { width: calc(22px * var(--ib)); height: calc(22px * var(--ib)); }
-.kpi .ico { width: calc(54px * var(--ib)); height: calc(54px * var(--ib)); }
-.kpi .ico svg { width: calc(28px * var(--ib)); height: calc(28px * var(--ib)); }
-.kpi .d svg { width: calc(15px * var(--ib)); height: calc(15px * var(--ib)); }
-.sel > svg:first-child { width: calc(21px * var(--ib)); height: calc(21px * var(--ib)); }
-.menu-btn > svg { width: calc(22px * var(--ib)); height: calc(22px * var(--ib)); }
-.icon-btn > svg { width: calc(21px * var(--ib)); height: calc(21px * var(--ib)); }
-.srow > svg { width: calc(21px * var(--ib)); height: calc(21px * var(--ib)); }
-.gauge .c svg { width: calc(30px * var(--ib)); height: calc(30px * var(--ib)); }
-.al .i { width: 38px; height: 38px; }
-.al .i svg { width: calc(22px * var(--ib)); height: calc(22px * var(--ib)); }
-.donut .mid > svg { width: calc(34px * var(--ib)); height: calc(34px * var(--ib)); }
-.sum > div > svg:first-child { width: calc(27px * var(--ib)); height: calc(27px * var(--ib)); }
-.ctl span svg { width: calc(15px * var(--ib)); height: calc(15px * var(--ib)); }
-.medal { width: 28px; height: 28px; }
-.medal svg { width: calc(15px * var(--ib)); height: calc(15px * var(--ib)); }
-.multi > svg { width: calc(46px * var(--ib)); height: auto; }
-.more svg, .up svg, .dn svg { width: calc(14px * var(--ib)); height: calc(14px * var(--ib)); }
