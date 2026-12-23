@@ -1,15 +1,15 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import {
   House, Video, Users, UsersRound, Clock, Target, Store, Grid2x2Plus, ChartColumnBig, Bell, User,
-  Settings, ChevronDown, CalendarDays, Camera, Pause, VolumeX, LogOut, Handshake,
+  Settings, ChevronDown, CalendarDays, Camera, LogOut, Handshake,
   ChartColumn, ChartNoAxesColumn, MapPin, Hourglass, Filter, ClipboardList, Layers, Crown, Plus,
   ArrowUp, ArrowDown, ArrowRight, Menu,
 } from 'lucide-react'
 
 /* ---------- theme (sampled from the reference design) ---------- */
 const T = {
-  teal: '#12a79d', tealD: '#0b7f78', mint: '#7fd5cb', orange: '#f5a524',
-  red: '#e5484d', purple: '#7c5cd6', green: '#18a058', gray: '#b9c3c8', pink: '#ef6aa0',
+  teal: '#0d9488', tealD: '#065f5b', mint: '#7fd5cb', orange: '#f59e0b',
+  red: '#e11d48', purple: '#7c3aed', green: '#16a34a', gray: '#b9c3c8', pink: '#ef6aa0',
 }
 
 /* ---------- hooks ---------- */
@@ -55,6 +55,8 @@ const UsersThree = ({ size = 24, strokeWidth = 2, color = 'currentColor', classN
 )
 const Up = ({ children }) => <span className="up"><ArrowUp size={14} strokeWidth={3} />{children}</span>
 const Down = ({ children }) => <span className="dn"><ArrowDown size={14} strokeWidth={3} />{children}</span>
+// Spec: a shorter stay is shown as a green down arrow on the KPI card.
+const GoodDown = ({ children }) => <span className="up"><ArrowDown size={14} strokeWidth={3} />{children}</span>
 const More = () => <a className="more">View All <ArrowRight size={14} strokeWidth={2.5} /></a>
 
 function Card({ icon: Icon, title, sub, extra, className = '', children }) {
@@ -128,9 +130,9 @@ function Sidebar({ open, active, onSelect, onClose }) {
       <div className="multi">
         <svg viewBox="0 0 48 40" width="46" height="38" aria-hidden="true">
           <path d="M5 15 9 3h30l4 12a5.5 5.5 0 0 1-11 0 5.5 5.5 0 0 1-8 1 5.5 5.5 0 0 1-8-1 5.5 5.5 0 0 1-11 0Z" fill="#ffd23e" />
-          <path d="M11 4h5l-1 10a5.5 5.5 0 0 1-5-2ZM23 4h5l0 11a5.5 5.5 0 0 1-6-1ZM34 4h5l3 9a5.5 5.5 0 0 1-5 2Z" fill="#f5a524" />
+          <path d="M11 4h5l-1 10a5.5 5.5 0 0 1-5-2ZM23 4h5l0 11a5.5 5.5 0 0 1-6-1ZM34 4h5l3 9a5.5 5.5 0 0 1-5 2Z" fill="#f59e0b" />
           <rect x="7" y="20" width="34" height="18" rx="2" fill="#fff" />
-          <rect x="19" y="25" width="10" height="13" rx="1" fill="#0b7f78" />
+          <rect x="19" y="25" width="10" height="13" rx="1" fill="#065f5b" />
         </svg>
         <h4>Multi-Store Analytics</h4>
         <p>Monitor and analyze all your stores from one place.</p>
@@ -176,7 +178,7 @@ function Kpis() {
     ['k3', User, 'Inside Now', '404', <><span className="dot" />Live count</>],
     ['k4', UsersThree, 'Groups', '1,248', <><User size={15} />IN: <b>9</b><span className="gap" />OUT: <b>4</b></>],
     ['k5', Target, 'Conversion', '44.4%', <><Up>+5.6 pp</Up>vs yesterday</>],
-    ['k6', Clock, 'Avg. Stay Time', '10m 24s', <><Down>-1m 12s</Down>vs yesterday</>],
+    ['k6', Clock, 'Avg. Stay Time', '10m 24s', <><GoodDown>-1m 12s</GoodDown>vs yesterday</>],
   ]
   return (
     <div className="row kpis">
@@ -197,30 +199,17 @@ function Kpis() {
 /* ---------- row 2 ---------- */
 // Illustrated store interior standing in for the live camera feed.
 function CamScene({ v = 0 }) {
-  return <img className={"scene scene-" + v} src="/store-camera.png" alt="Retail store camera view" />
+  const src = v === 0 ? '/store-camera.png' : `/store-camera-thumb-${v}.png`
+  return <img className={"scene scene-" + v} src={src} alt={v === 0 ? 'Retail store camera view' : `Camera ${v + 1} thumbnail`} />
 }
 
 function Cameras() {
-  const [now, setNow] = useState(new Date())
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(id)
-  }, [])
   return (
     <Card icon={Camera} title="Live Cameras (4)" extra={<span className="live"><i />Live</span>}>
       <div className="cams">
-        <div className="cam">
-          <CamScene v={0} />
-          <span className="ts">CAM-01 <span className="sepr">|</span> Dec 23, 2026 &nbsp; {now.toLocaleTimeString('en-GB')}</span>
-          <div className="ctl">
-            <span><Pause size={14} fill="#fff" /></span><span><Camera size={14} /></span><span><VolumeX size={14} /></span>
-          </div>
-          <div className="camsel">CAM-01 <ChevronDown size={14} /></div>
-        </div>
+        <div className="cam reference-camera"><CamScene v={0} /></div>
         <div className="thumbs">
-          {['02', '03', '04'].map((n, i) => (
-            <div key={n} className="cam"><CamScene v={i + 1} /><span className="tag"><i />CAM-{n}</span></div>
-          ))}
+          {[1, 2, 3].map(v => <div key={v} className="cam reference-camera"><CamScene v={v} /></div>)}
         </div>
       </div>
     </Card>
@@ -236,7 +225,7 @@ function Status() {
           <svg viewBox="0 0 200 200">
             <circle cx="100" cy="100" r={r} fill="none" stroke="#e3ebeb" strokeWidth="18" strokeLinecap="round"
               strokeDasharray={`${C * sweep} ${C}`} transform="rotate(135 100 100)" />
-            <circle cx="100" cy="100" r={r} fill="none" stroke="#12a79d" strokeWidth="18" strokeLinecap="round"
+            <circle cx="100" cy="100" r={r} fill="none" stroke="#0d9488" strokeWidth="18" strokeLinecap="round"
               strokeDasharray={`${C * sweep * 0.505} ${C}`} transform="rotate(135 100 100)" />
           </svg>
           <div className="c">
@@ -278,8 +267,8 @@ function Alerts() {
 
 /* ---------- row 3 ---------- */
 const HOURS = ['10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM', '6 PM', '7 PM', '8 PM']
-const WALK_IN = [1.2, 3.2, 5.6, 9.3, 6.6, 3.4, 2.5, 2.2, 2.6, 2.3, 1.9]
-const WALK_OUT = [0.9, 1.9, 3.3, 5.4, 4.6, 3.2, 2.3, 2.0, 2.2, 2.1, 2.0]
+const WALK_IN = [1.2, 3.2, 5.8, 9.6, 6.6, 3.4, 2.5, 3.1, 2.4, 2.2, 1.9]  // peak 1 PM, small bump 5 PM
+const WALK_OUT = [0.9, 1.9, 3.4, 5.9, 4.7, 3.2, 2.3, 2.7, 2.2, 2.0, 1.9]
 
 function Trend() {
   const [hov, setHov] = useState(null)
@@ -333,15 +322,17 @@ function Trend() {
 
 const HEAT_HOURS = ['10a', '11a', '12p', '1p', '2p', '3p', '4p', '5p', '6p', '7p', '8p']
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const PROFILE = [0.42, 0.55, 0.7, 0.95, 0.7, 0.45, 0.4, 0.5, 0.85, 0.55, 0.35]
 const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`
 const heatColor = v => (v < 0.5 ? mix([225, 246, 242], [115, 205, 194], v / 0.5) : mix([115, 205, 194], [10, 94, 90], (v - 0.5) / 0.5))
-const heatValue = (r, c) => {
-  const s = Math.sin(r * 12.9898 + c * 78.233) * 43758.5453
-  const rnd = s - Math.floor(s)
-  const dayBoost = [0, -0.08, 0.04, 0.08, 0.12, 0.2, 0.1][r]
-  return Math.max(0.04, Math.min(1, PROFILE[c] * (0.3 + 1.05 * rnd) + dayBoost))
-}
+const HEAT_VALUES = [
+  [0.24, 0.35, 0.48, 0.70, 0.58, 0.42, 0.34, 0.47, 0.66, 0.48, 0.31],
+  [0.20, 0.32, 0.44, 0.62, 0.54, 0.38, 0.31, 0.42, 0.58, 0.46, 0.29],
+  [0.28, 0.40, 0.55, 0.78, 0.61, 0.45, 0.38, 0.53, 0.73, 0.52, 0.34],
+  [0.30, 0.43, 0.58, 0.82, 0.65, 0.48, 0.40, 0.56, 0.78, 0.55, 0.36],
+  [0.34, 0.50, 0.66, 0.98, 0.72, 0.56, 0.48, 0.70, 0.96, 0.68, 0.42],
+  [0.36, 0.54, 0.72, 0.95, 0.76, 0.60, 0.52, 0.74, 0.98, 0.72, 0.44],
+  [0.27, 0.39, 0.52, 0.72, 0.60, 0.44, 0.36, 0.52, 0.70, 0.51, 0.33],
+]
 
 function Heatmap() {
   return (
@@ -352,7 +343,7 @@ function Heatmap() {
         {DAYS.map((d, r) => [
           <div key={d} className="dd">{d}</div>,
           ...HEAT_HOURS.map((hh, c) => {
-            const v = heatValue(r, c)
+            const v = HEAT_VALUES[r][c]
             return <div key={d + hh} className="cell" style={{ background: heatColor(v) }} title={`${d} ${hh}: ${Math.round(v * 1000)} visitors`} />
           }),
         ])}
@@ -402,7 +393,7 @@ function Funnel() {
     <Card icon={Filter} title="Conversion Funnel">
       <div className="donutw">
         <svg className="funnel" viewBox="0 0 100 96" aria-hidden="true">
-          <path d="M2 2h96l-9 28H11z" fill="#12a79d" />
+          <path d="M2 2h96l-9 28H11z" fill="#0d9488" />
           <path d="M13 34h74l-8 26H21z" fill="#7fd5cb" />
           <path d="M23 64h54l-9 22q-3 8-12 8H44q-9 0-12-8z" fill={T.orange} />
         </svg>
@@ -495,7 +486,7 @@ function Summary() {
     ['s1', UsersThree, '9,842', 'Total Walk-In', <Up>+12.5%</Up>],
     ['s2', LogOut, '9,438', 'Total Walk-Out', <Down>-11.1%</Down>],
     ['s3', Target, '44.4%', 'Conversion', <Up>+5.6 pp</Up>],
-    ['s4', Clock, '10m 24s', 'Avg. Stay Time', <Down>-1m 12s</Down>],
+    ['s4', Clock, '10m 24s', 'Avg. Stay Time', <GoodDown>-1m 12s</GoodDown>],
   ]
   return (
     <Card icon={CalendarDays} title="Daily Summary">
