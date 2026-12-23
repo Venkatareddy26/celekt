@@ -1,184 +1,533 @@
-import React,{useState,useEffect,useMemo,useRef} from 'react';
-import LOGO from './assets/logo.png';
-import {STORES} from './config';
-import {TODAY, NOWH, ms, addD, fmtD, span, hLab, hShort, N, P, pf} from './utils';
-import {dayData, agg, getRange} from './data';
-import {TipCtx, Row, Num, Insight, Card, Section, Delta, Spark} from './ui';
-import {LineChart, BarChart, StackChart} from './charts';
-import {Heat} from './Heat';
-import {floorModel, FloorCanvas} from './Floor';
-import {LiveCamera} from './LiveCamera';
-import {Report} from './Report';
-import {Timing} from './Timing';
-import {Access} from './RoleAccess';
-import {can,canViewSection,storeChoices} from './access';
+import { useEffect, useLayoutEffect, useState } from 'react'
+import {
+  House, Video, Users, UsersRound, Clock, Target, Store, Grid2x2Plus, ChartColumnBig, Bell, User,
+  Settings, ChevronDown, CalendarDays, Camera, Pause, VolumeX, LogOut, Handshake,
+  ChartColumn, ChartNoAxesColumn, MapPin, Hourglass, Filter, ClipboardList, Layers, Crown, Plus,
+  ArrowUp, ArrowDown, ArrowRight, Menu,
+} from 'lucide-react'
 
-/* ---------- app ---------- */
-export const ICON={live:<><path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/></>,overview:<><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></>,footfall:<><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></>,stay:<><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></>,conv:<><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></>,audience:<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,hours:<><path d="M3 9l1-5h16l1 5"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></>,report:<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></>};
-export const NAV=[['overview','Overview','sec-overview'],['live','Live & floor','sec-live'],['footfall','Footfall','sec-footfall'],['stay','Stay & bounce','sec-stay'],['conv','Conversion','sec-conv'],['audience','Audience','sec-audience'],['hours','Store hours','sec-hours'],['report','Report','sec-report']];
-export const RANGES=[['today','Today'],['yesterday','Yesterday'],['7','Last 7 Days'],['30','Last 30 Days'],['custom','Custom']];
-
-export function App({user,onLogout}){
-  const stores=storeChoices(user,STORES);
-  if(!can(user,'analytics:view')||!stores.length)return <div className="lg-form"><div role="alert"><h1>Access unavailable</h1><p>Your account has no assigned store. Contact your administrator.</p><button className="btn" onClick={onLogout}>Return to sign in</button></div></div>;
-  return <Dashboard user={user} onLogout={onLogout} stores={stores}/>;
+/* ---------- theme (sampled from the reference design) ---------- */
+const T = {
+  teal: '#12a79d', tealD: '#0b7f78', mint: '#7fd5cb', orange: '#f5a524',
+  red: '#e5484d', purple: '#7c5cd6', green: '#18a058', gray: '#b9c3c8', pink: '#ef6aa0',
 }
-function Dashboard({user,onLogout,stores}){
-  const nav=[...NAV.filter(([, ,id])=>canViewSection(user,id)),...(can(user,'access:view')?[['overview','Access roles','sec-access']]:[])];
-  const [theme,setTheme]=useState(()=>document.documentElement.dataset.theme||'light');
-  const [selectedStore,setStore]=useState(stores[0].index),[range,setRange]=useState('today'),[cust,setCust]=useState({from:addD(TODAY,-14),to:addD(TODAY,-1)}),[cf,setCf]=useState(addD(TODAY,-14)),[ct,setCt]=useState(addD(TODAY,-1)),[cerr,setCerr]=useState('');
-  const store=stores.some(s=>s.index===selectedStore)?selectedStore:stores[0].index;
-  const [mode,setMode]=useState('i'),[active,setActive]=useState('sec-overview'),[tip,setTip]=useState(null);
-  const [navOpen,setNavOpen]=useState(false);
-  const menuRef=useRef(null),sidebarRef=useRef(null);
-  useEffect(()=>{
-    if(!navOpen)return;
-    const previousOverflow=document.body.style.overflow;
-    document.body.style.overflow='hidden';
-    sidebarRef.current?.querySelector('.side-close')?.focus();
-    const close=()=>setNavOpen(false);
-    const onKey=event=>{
-      if(event.key==='Escape'){event.preventDefault();close();}
-      if(event.key==='Tab'){
-        const buttons=[...sidebarRef.current.querySelectorAll('button')];
-        const first=buttons[0],last=buttons[buttons.length-1];
-        if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
-        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
-      }
-    };
-    const desktop=window.matchMedia('(min-width:901px)');
-    const resize=()=>{if(desktop.matches)close();};
-    document.addEventListener('keydown',onKey);desktop.addEventListener('change',resize);
-    return()=>{document.body.style.overflow=previousOverflow;document.removeEventListener('keydown',onKey);desktop.removeEventListener('change',resize);menuRef.current?.focus();};
-  },[navOpen]);
-  const tipApi=useMemo(()=>({show:(c,e)=>setTip({c,x:e.clientX,y:e.clientY}),hide:()=>setTip(null)}),[]);
-  useEffect(()=>{const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&setActive(e.target.id)),{rootMargin:'-30% 0px -60% 0px'});
-    nav.forEach(n=>{const el=document.getElementById(n[2]);el&&io.observe(el)});return()=>io.disconnect()},[user.roleId]);
-  const r=useMemo(()=>getRange(range,cust.from,cust.to),[range,cust]),single=r.dates.length===1,isToday=single&&r.from===TODAY&&NOWH<21;
-  const cur=useMemo(()=>agg(store,r.dates),[store,r]);
-  const {pt,prevConv}=useMemo(()=>{const len=r.dates.length,pTo=addD(r.from,-1),pFrom=addD(pTo,-len+1),pd=isToday?[addD(TODAY,-1)]:span(pFrom,pTo);
-    const days=pd.map(d=>dayData(store,d,isToday?NOWH:null)),pt={gin:0,gout:0,win:0,wout:0,conv:0};days.forEach(d=>{for(const k in pt)pt[k]+=d.tot[k]});return{pt,prevConv:P(pt.conv,pt.wout)}},[store,r,isToday]);
-  const aKey=store+'|'+r.from+'|'+r.to+'|'+theme;
-  const lab=single?(r.from===TODAY?'vs yesterday, same time':'vs previous day'):`vs previous ${r.dates.length} days`;
-  const t=cur.t,nH=cur.days[0].hours.length;
-  const pts=single?cur.days[0].hours:cur.days.map(d=>d.tot),S=k=>pts.map(p=>p[k]);
-  const lbs=single?cur.hours.slice(0,nH).map(h=>hShort(h.h)):cur.days.map(d=>fmtD(d.date));
-  const tips=single?cur.hours.slice(0,nH).map(h=>hLab(h.h)+' – '+hLab(h.h+1)):cur.days.map(d=>fmtD(d.date,{weekday:'short',day:'numeric',month:'short'}));
-  const gi=mode==='g',kin=gi?'gin':'win',kout=gi?'gout':'wout';
-  const hrs=[...cur.hours].filter(h=>h.win>0).sort((a,b)=>b.win-a.win).slice(0,5),top=hrs[0];
-  const stP=P(t.stay,t.matched),bP=P(t.bounce,t.matched),br=cur.hours.map(h=>P(h.bounce,h.matched)),avgB=P(t.bounce,t.matched);
-  const worst=cur.hours.filter(h=>h.matched>0).map(h=>({h:h.h,v:P(h.bounce,h.matched)})).sort((a,b)=>b.v-a.v)[0];
-  const cvP=P(t.conv,t.wout),wb=t.conv+t.bagEntry,cvS=single?cur.hours.slice(0,nH).map(h=>P(h.conv,h.wout)):cur.days.map(d=>P(d.tot.conv,d.tot.wout));
-  const mf=t.male+t.female,tot=Math.max(1,mf),gp=[['Male',t.male,'var(--c1)'],['Female',t.female,'var(--c2)']];
-  const gs=single?cur.hours.slice(0,nH):cur.days.map(d=>d.tot),frac=k=>gs.map(g=>(g.male+g.female)?g[k]/(g.male+g.female):0);
-  const fm=useMemo(()=>floorModel(store+r.from+r.to),[store,r.from,r.to]);
-  const rangeText=single?fmtD(r.from,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(isToday?' · live until '+hLab(NOWH):''):fmtD(r.from,{day:'numeric',month:'short',year:'numeric'})+' to '+fmtD(r.to,{day:'numeric',month:'short',year:'numeric'})+' · '+r.dates.length+' days';
-  const apply=()=>{if(!cf||!ct)return setCerr('Choose both dates.');if(cf>ct)return setCerr('Start date must be before end date.');if(ct>TODAY)return setCerr('End date cannot be in the future.');if(span(cf,ct).length>92)return setCerr('Choose 92 days or fewer.');setCerr('');setCust({from:cf,to:ct})};
-  const toggleTheme=()=>{const n=theme==='dark'?'light':'dark';document.documentElement.dataset.theme=n;setTheme(n)};
-  const px=tip?(tip.x>innerWidth-290?{right:innerWidth-tip.x+14}:{left:tip.x+14}):null;
-  return <TipCtx.Provider value={tipApi}><div className="app">
-    {navOpen&&<button type="button" className="nav-backdrop" aria-label="Close navigation overlay" tabIndex={-1} onClick={()=>setNavOpen(false)}/>}
-    <aside id="dashboard-sidebar" ref={sidebarRef} className={'side'+(navOpen?' is-open':'')} role={navOpen?'dialog':undefined} aria-modal={navOpen?true:undefined} aria-label="Dashboard navigation">
-      <button type="button" className="side-close" aria-label="Close navigation" onClick={()=>setNavOpen(false)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
-      <div className="brand"><img src={LOGO} alt="Celekt logo"/><div><b>Celekt</b><span>Store Analytics</span></div></div>
-      <nav className="nav" aria-label="Sections"><div className="nav-l">Dashboard</div>
-        {nav.map(([i,l,id])=><button key={id} className={active===id?'on':''} onClick={()=>{setNavOpen(false);document.getElementById(id)?.scrollIntoView({behavior:'smooth'});}}><svg viewBox="0 0 24 24">{ICON[i]}</svg>{l}</button>)}</nav>
-      <div className="cam"><b><i className="pulse"/>Entrance camera</b>YOLO26n · ByteTrack · 9 FPS<br/>Sample data shown<div className="tagline">Best · Next · Latest</div></div>
+
+/* ---------- hooks ---------- */
+// Laptop/desktop on every screen: scale the whole dashboard to fill the
+// window exactly (no scroll, no tablet layout), whatever the display size
+// or Windows display scaling.
+function useFitToScreen() {
+  useLayoutEffect(() => {
+    const apply = () => {
+      const w = window.innerWidth, h = window.innerHeight
+      const fit = w >= 1200 && h >= 650
+      const z = fit ? Math.max(0.35, Math.min(1.5, h / 1000, w / 1280)) : 1
+      const root = document.documentElement
+      root.style.zoom = z === 1 ? '' : String(z)
+      root.style.setProperty('--fit-h', `${h / z}px`)
+      root.classList.toggle('fit', fit)
+    }
+    apply()
+    // Re-check once the window has settled: some browsers report a provisional size at startup.
+    const raf = requestAnimationFrame(apply)
+    const late = setTimeout(apply, 300)
+    window.addEventListener('resize', apply)
+    return () => {
+      cancelAnimationFrame(raf)
+      clearTimeout(late)
+      window.removeEventListener('resize', apply)
+    }
+  }, [])
+}
+
+/* ---------- small pieces ---------- */
+// Three-person group icon from the reference (lucide has no 3-person variant), drawn in lucide's style.
+const UsersThree = ({ size = 24, strokeWidth = 2, color = 'currentColor', className }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth}
+    strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <circle cx="12" cy="7.5" r="3" />
+    <path d="M6.5 19.5v-1a5.5 5.5 0 0 1 11 0v1" />
+    <circle cx="5" cy="9.5" r="2.2" />
+    <path d="M1.5 18.5V18a3.5 3.5 0 0 1 4-3.5" />
+    <circle cx="19" cy="9.5" r="2.2" />
+    <path d="M22.5 18.5V18a3.5 3.5 0 0 0-4-3.5" />
+  </svg>
+)
+const Up = ({ children }) => <span className="up"><ArrowUp size={14} strokeWidth={3} />{children}</span>
+const Down = ({ children }) => <span className="dn"><ArrowDown size={14} strokeWidth={3} />{children}</span>
+const More = () => <a className="more">View All <ArrowRight size={14} strokeWidth={2.5} /></a>
+
+function Card({ icon: Icon, title, sub, extra, className = '', children }) {
+  return (
+    <section className={`card ${className}`}>
+      <h3>
+        <Icon className="ic" size={20} strokeWidth={2.2} />
+        {title}{sub && <span className="sub">{sub}</span>}
+        {extra}
+      </h3>
+      <div className="body">{children}</div>
+    </section>
+  )
+}
+
+function Donut({ segs, bg, width = 16, children }) {
+  const r = 50 - width / 2 - 2
+  const C = 2 * Math.PI * r
+  let acc = 0
+  return (
+    <div className="donut">
+      <svg viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r={r} fill="none" stroke={bg} strokeWidth={width} />
+        {segs.map(([color, p]) => {
+          const el = (
+            <circle key={color} cx="50" cy="50" r={r} fill="none" stroke={color} strokeWidth={width}
+              strokeDasharray={`${C * p} ${C}`} strokeDashoffset={-acc * C} transform="rotate(-90 50 50)" />
+          )
+          acc += p
+          return el
+        })}
+      </svg>
+      <div className="mid">{children}</div>
+    </div>
+  )
+}
+
+/* ---------- sidebar & header ---------- */
+const NAV = [
+  [House, 'Overview'], [Video, 'Live & Floor', 'chev'], [Users, 'Footfall'], [Clock, 'Stay & Bounce'],
+  [Target, 'Conversion'], [UsersThree, 'Audience'], [Store, 'Store Hours'], [Grid2x2Plus, 'Zone Analytics'],
+  [ChartColumnBig, 'Reports', 'chev'], [Bell, 'Alerts', 'badge'], [User, 'Access Roles'], [Settings, 'Settings'],
+]
+
+function Sidebar({ open, onClose }) {
+  const [active, setActive] = useState('Overview')
+  return (
+    <aside className={open ? 'open' : ''}>
+      <svg className="side-waves" viewBox="0 0 200 400" preserveAspectRatio="none" aria-hidden="true">
+        {[0, 1, 2, 3, 4, 5].map(i => (
+          <path key={i} d={`M0 ${60 + i * 52} C55 ${10 + i * 52} 130 ${130 + i * 52} 200 ${50 + i * 52} V400 H0Z`}
+            fill="#fff" opacity={0.035 + i * 0.012} />
+        ))}
+      </svg>
+      <div className="brand">
+        <img src="/celekt-mark.png" alt="Celekt logo" />
+        <div><b>Celekt</b><small>Store Analytics</small></div>
+        <span className="ver">v3.0</span>
+      </div>
+      <nav>
+        {NAV.map(([Icon, label, extra]) => (
+          <a key={label} className={active === label ? 'on' : ''} onClick={() => { setActive(label); onClose() }}>
+            <Icon size={20} strokeWidth={2} />
+            {label}
+            {extra === 'chev' && <ChevronDown size={18} className="chev" />}
+            {extra === 'badge' && <span className="badge">3</span>}
+          </a>
+        ))}
+      </nav>
+      <hr className="side-div" />
+      <div className="multi">
+        <svg viewBox="0 0 48 40" width="46" height="38" aria-hidden="true">
+          <path d="M5 15 9 3h30l4 12a5.5 5.5 0 0 1-11 0 5.5 5.5 0 0 1-8 1 5.5 5.5 0 0 1-8-1 5.5 5.5 0 0 1-11 0Z" fill="#ffd23e" />
+          <path d="M11 4h5l-1 10a5.5 5.5 0 0 1-5-2ZM23 4h5l0 11a5.5 5.5 0 0 1-6-1ZM34 4h5l3 9a5.5 5.5 0 0 1-5 2Z" fill="#f5a524" />
+          <rect x="7" y="20" width="34" height="18" rx="2" fill="#fff" />
+          <rect x="19" y="25" width="10" height="13" rx="1" fill="#0b7f78" />
+        </svg>
+        <h4>Multi-Store Analytics</h4>
+        <p>Monitor and analyze all your stores from one place.</p>
+        <button><Plus size={17} strokeWidth={3} /> Add Store</button>
+      </div>
+      <div className="admin"><i>A</i>Admin<ChevronDown size={18} className="chev" /></div>
     </aside>
-    <main>
-      <header className="top">
-        <button ref={menuRef} type="button" className="iconbtn mobile-menu" aria-label="Open navigation" aria-controls="dashboard-sidebar" aria-expanded={navOpen} onClick={()=>setNavOpen(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-        <div><h1>Store overview</h1><p>{rangeText}</p></div>
-        <div className="ctrls">
-          <select className="sel" aria-label="Store" value={store} onChange={e=>setStore(+e.target.value)}>{stores.map(s=><option key={s.id} value={s.index}>{s.n}</option>)}</select>
-          <div className="seg" role="group" aria-label="Date range">{RANGES.map(([k,l])=><button key={k} aria-pressed={range===k} onClick={()=>setRange(k)}>{l}</button>)}</div>
-          <div className="user"><div className="nm">{user.name}<small>{user.role}</small></div><div className="av">{user.name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase()}</div><button aria-label="Sign out" title="Sign out" onClick={onLogout}><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></div>
-          <button className="iconbtn" aria-label="Toggle dark mode" onClick={toggleTheme}><svg viewBox="0 0 24 24">{theme==='dark'?<><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></>:<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>}</svg></button>
-        </div>
-      </header>
-      {range==='custom'&&<div className="custom rise"><label>From<input type="date" value={cf} min={addD(TODAY,-365)} max={TODAY} onChange={e=>setCf(e.target.value)}/></label><label>To<input type="date" value={ct} min={addD(TODAY,-365)} max={TODAY} onChange={e=>setCt(e.target.value)}/></label><button className="btn" onClick={apply}>Apply</button><span className="err" role="alert">{cerr}</span></div>}
+  )
+}
 
-      <Section id="sec-overview" title="Customer footfall" sub="Walk-IN and Walk-OUT count individual people. Group counts are shown separately below.">
-        <div className="grid">{[['Walk-IN','win','var(--c1)',true,'a'],['Walk-OUT','wout','var(--c2)',false,'b']].map(([n,k,c,gu,cl],i)=>
-          <Card key={k} cls={'hero s6 '+cl} i={i}><div className="lab"><i style={{background:c}}/>{n}</div><div className="num"><Num v={t[k]}/></div>
-            <div className="meta"><Delta cur={t[k]} prev={pt[k]} goodUp={gu} neutral={k==='wout'} lab={lab}/></div><Spark key={aKey+k} vals={S(k)} color={c}/></Card>)}</div>
-        <div className="subhead">Group counts and occupancy</div>
-        <div className="grid">
-          <Card cls="kpi s4" i={2}><div className="lab">Group IN</div><div className="num"><Num v={t.gin}/></div><div className="meta"><Delta cur={t.gin} prev={pt.gin} lab={lab}/></div></Card>
-          <Card cls="kpi s4" i={3}><div className="lab">Group OUT</div><div className="num"><Num v={t.gout}/></div><div className="meta"><Delta cur={t.gout} prev={pt.gout} neutral lab={lab}/></div></Card>
-          <Card cls="kpi s4" i={4}><div className="lab">{isToday?'Inside now':'Peak occupancy'}</div><div className="num"><Num v={isToday?cur.inside:cur.peak}/></div><div className="meta">{isToday?'People currently in store':'Most people in store at once'}</div></Card>
-        </div>
-      </Section>
+function Header({ onMenu }) {
+  const [range, setRange] = useState('Today')
+  return (
+    <header>
+      <button className="menu-btn" aria-label="Open menu" onClick={onMenu}><Menu size={22} /></button>
+      <div className="hl">
+        <h1>Store Overview</h1>
+        <p>Real-time footfall, customer behaviour, and store performance insights.</p>
+      </div>
+      <div className="sel"><Store size={19} color={T.teal} />Celekt 1 - Mathapur<ChevronDown size={17} className="chev" /></div>
+      <div className="sel"><Video size={19} color={T.teal} />All Cameras<ChevronDown size={17} className="chev" /></div>
+      <div className="seg">
+        {['Today', 'Yesterday', 'Last 7 Days', 'Last 30 Days', 'Custom'].map(r => (
+          <button key={r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>{r}</button>
+        ))}
+      </div>
+      <button className="sel icon-btn" aria-label="Pick dates"><CalendarDays size={19} color={T.teal} /></button>
+    </header>
+  )
+}
 
-      {can(user,'camera:view')&&<Section id="sec-live" title="Live camera" sub="Entrance camera with counting line, detections and movement heatmap">
-        <div className="grid"><LiveCamera user={user}/>
-          <Card cls="s7" i={2}><div className="ch"><div><h3>Store floor heatmap</h3><p>{r.label} · {single?fmtD(r.from):fmtD(r.from)+' to '+fmtD(r.to)} · sample positions</p></div><div className="ramp floor-ramp" style={{margin:0}}>Less <i/> More time</div></div><FloorCanvas model={fm} theme={theme}/></Card>
-          <Card cls="s5" i={3}><div className="ch"><div><h3>Zone dwell</h3><p>Share of total time in store</p></div></div>
-            <div className="rank">{fm.rk.map((o,i)=><div key={o.n+r.from} className="rk" style={{gridTemplateColumns:'110px 1fr 78px'}}><span>{o.n}</span><div className="tr"><i className="growx" style={{display:'block',width:o.p/fm.rk[0].p*100+'%',animationDelay:i*70+'ms'}}/></div><b>{o.p.toFixed(0)}% · {o.m.toFixed(1)}m</b></div>)}</div>
-            <Insight><b>{fm.rk[0].n}</b> holds the most visitor time. <b>{fm.rk[fm.rk.length-1].n}</b> is the least visited, so consider moving high-margin products closer to the busy zones.</Insight></Card>
-        </div>
-      </Section>}
+/* ---------- KPI row ---------- */
+const spark = (color, d) => (
+  <svg className="sp" viewBox="0 0 200 30" preserveAspectRatio="none" aria-hidden="true">
+    <path d={d} fill="none" stroke={color} strokeWidth="2.5" />
+  </svg>
+)
 
-      <Section id="sec-footfall" title="Footfall trends" sub={single?'Hourly view for the selected day':'Daily view for the selected range'}>
-        <div className="grid">
-          <Card cls="s8" i={0}><div className="ch"><div><h3>Entries and exits</h3><p>{gi?'Groups':'Individuals'}{single?' per hour':' per day'}</p></div>
-            <div style={{display:'flex',gap:14,alignItems:'center',flexWrap:'wrap'}}><div className="legend"><span><i style={{background:'var(--c1)'}}/>IN</span><span><i style={{background:'var(--c2)'}}/>OUT</span></div>
-            <div className="seg sm">{[['g','Groups'],['i','Individuals']].map(([k,l])=><button key={k} aria-pressed={mode===k} onClick={()=>setMode(k)}>{l}</button>)}</div></div></div>
-            <LineChart key={aKey+mode} labels={lbs} tips={tips} aria="Entries and exits" series={[{name:'IN',color:'var(--c1)',values:S(kin)},{name:'OUT',color:'var(--c2)',values:S(kout)}]}/></Card>
-          <Card cls="s4" i={1}><div className="ch"><div><h3>Busiest hours</h3><p>Individual entries, top 5 hours</p></div></div>
-            <div className="rank">{hrs.map((h,i)=><div key={h.h+aKey} className="rk"><span>{hLab(h.h)}</span><div className="tr"><i className="growx" style={{width:h.win/top.win*100+'%',animationDelay:i*80+'ms'}}/></div><b>{N(h.win)}</b></div>)}</div>
-            {top&&<Insight><b>{hLab(top.h)} to {hLab(top.h+1)}</b> is the busiest hour, with {P(top.win,t.win).toFixed(0)}% of all people entered. Schedule floor staff around it.</Insight>}</Card>
-          <Card cls="s12" i={2}><div className="ch"><div><h3>Typical week</h3><p>Average individual entries by weekday and hour, last 28 full days</p></div></div><Heat key={store+theme} store={store}/></Card>
+function Kpis() {
+  const items = [
+    ['k1', UsersThree, 'Walk-In', '9,842', <><Up>+12.5%</Up>vs yesterday</>, spark(T.teal, 'M0 22 C25 26 40 12 65 15 S105 26 135 20 S175 10 200 13')],
+    ['k2', LogOut, 'Walk-Out', '9,438', <><Down>-11.1%</Down>vs yesterday</>, spark(T.orange, 'M0 14 C30 10 50 25 80 21 S120 9 150 18 S185 22 200 15')],
+    ['k3', User, 'Inside Now', '404', <><span className="dot" />Live count</>],
+    ['k4', UsersThree, 'Groups', '1,248', <><User size={15} />IN: <b>9</b><span className="gap" />OUT: <b>4</b></>],
+    ['k5', Target, 'Conversion', '44.4%', <><Up>+5.6 pp</Up>vs yesterday</>],
+    ['k6', Clock, 'Avg. Stay Time', '10m 24s', <><Down>-1m 12s</Down>vs yesterday</>],
+  ]
+  return (
+    <div className="row kpis">
+      {items.map(([cls, Icon, label, value, delta, sp]) => (
+        <div key={label} className={`kpi ${cls}`}>
+          <div className="top">
+            <div className="ico"><Icon size={26} strokeWidth={2} /></div>
+            <div><div className="l">{label}</div><div className="v">{value}</div></div>
+          </div>
+          <div className="d">{delta}</div>
+          {sp}
         </div>
-      </Section>
+      ))}
+    </div>
+  )
+}
 
-      <Section id="sec-stay" title="Individual stay and bounce" sub="Each customer is matched to their own entry at exit. Stay is more than 5 minutes; bounce is 5 minutes or less.">
-        <div className="grid">
-          <Card cls="s5" i={0}><div className="ch"><div><h3>Visit duration</h3><p>Individual level, each customer’s entry to their own exit</p></div></div>
-            <div className="big2"><div><div className="n"><Num v={stP} fmt={pf}/></div><div className="l"><i className="sw" style={{background:'var(--c1)',margin:0}}/>Stay (&gt; 5 min)</div></div>
-              <div><div className="n"><Num v={bP} fmt={pf}/></div><div className="l"><i className="sw" style={{background:'var(--c2)',margin:0}}/>Bounce (≤ 5 min)</div></div></div>
-            <div className="stk" key={aKey}><i className="growx" style={{width:stP+'%',background:'var(--c1)'}}/><i className="growx" style={{width:bP+'%',background:'var(--c2)',animationDelay:'.15s'}}/></div>
-            <p className="note"><b>{N(t.matched)}</b> of {N(t.wout)} exited customers were matched to their entry. <b>{N(t.wout-t.matched)}</b> unmatched customers are excluded from stay and bounce rates. Staff are excluded from customer analytics. A purchase does not change the duration rule: visits of 5 minutes or less remain bounce.</p></Card>
-          <Card cls="s7" i={1}><div className="ch"><div><h3>Bounce rate by hour</h3><p>Peak-hour bounce can mean customers were not attended</p></div>
-            <div className="legend"><span><i style={{background:'var(--c1)'}}/>Bounce %</span><span><i style={{background:'var(--c2)'}}/>Above average + 5 pts</span></div></div>
-            <BarChart key={aKey} labels={cur.hours.map(h=>hShort(h.h))} values={br} fmt={v=>Math.round(v)+'%'} avg={avgB} hl={v=>v>avgB+5} max={60} aria="Bounce rate by hour"
-              tips={cur.hours.map((h,i)=><><div className="t">{hLab(h.h)} – {hLab(h.h+1)}</div><Row n="Bounce rate" v={pf(br[i])}/><Row n="Bounced customers" v={N(h.bounce)}/><Row n="Matched customers" v={N(h.matched)}/></>)}/>
-            {worst&&<Insight>Bounce is highest at <b>{hLab(worst.h)}</b> ({Math.round(worst.v)}%), {Math.round(worst.v-avgB)} pts above the period average. Check whether customers were attended during this hour.</Insight>}</Card>
+/* ---------- row 2 ---------- */
+// Illustrated store interior standing in for the live camera feed.
+function CamScene({ v = 0 }) {
+  return <img className={"scene scene-" + v} src="/store-camera.png" alt="Retail store camera view" />
+}
+
+function Cameras() {
+  const [now, setNow] = useState(new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  return (
+    <Card icon={Camera} title="Live Cameras (4)" extra={<span className="live"><i />Live</span>}>
+      <div className="cams">
+        <div className="cam">
+          <CamScene v={0} />
+          <span className="ts">CAM-01 <span className="sepr">|</span> Dec 23, 2026 &nbsp; {now.toLocaleTimeString('en-GB')}</span>
+          <div className="ctl">
+            <span><Pause size={14} fill="#fff" /></span><span><Camera size={14} /></span><span><VolumeX size={14} /></span>
+          </div>
+          <div className="camsel">CAM-01 <ChevronDown size={14} /></div>
         </div>
-      </Section>
-
-      <Section id="sec-conv" title="Conversion" sub="Individual customers leaving with a Celekt bag or box and none at entry, divided by individual customers who exited.">
-        <div className="grid">
-          <Card cls="s5" i={0}><div className="ch"><div><h3>Conversion funnel</h3><p>Camera-detected, validate against POS bills</p></div></div>
-            <div style={{display:'flex',alignItems:'baseline',gap:10,marginBottom:10,flexWrap:'wrap'}}><span style={{fontSize:44,fontWeight:700,letterSpacing:'-.03em'}}><Num v={cvP} fmt={pf}/></span><Delta cur={cvP} prev={prevConv} lab={lab}/></div>
-            <div className="funnel" key={aKey}>{[['Customers exited',t.wout,'var(--c1)','#fff','Base for conversion'],['Left with a bag',wb,'#3fc3bb','#06201f','Celekt bag or box seen at exit'],['Carried one in',t.bagEntry,'#a6e3de','#06201f','Bag already at entry, excluded'],['Converted',t.conv,'#f7c027','#2a1f00','Bag at exit and none at entry']].map(([n,v,c,tc,s],i)=>
-              <div key={n} className="fn"><div>{n}<small>{s}</small></div><div className="bar2 growx" style={{width:Math.max(8,v/Math.max(1,t.wout)*100)+'%',background:c,color:tc,animationDelay:i*110+'ms'}}>{N(v)}</div></div>)}</div></Card>
-          <Card cls="s7" i={1}><div className="ch"><div><h3>{single?'Conversion by hour':'Conversion by day'}</h3><p>Converted customers ÷ exited customers</p></div></div>
-            <LineChart key={aKey} labels={lbs} tips={tips} h={230} fmt={v=>Math.round(v)+'%'} yMax={Math.max(40,Math.max(...cvS))} aria="Conversion rate" series={[{name:'Conversion',color:'var(--c1)',values:cvS}]}/>
-            <p className="note">Camera-based purchase estimates can miss items carried without a bag. Validate each customer’s purchase outcome against linked POS data; a bill can cover more than one person.</p></Card>
+        <div className="thumbs">
+          {['02', '03', '04'].map((n, i) => (
+            <div key={n} className="cam"><CamScene v={i + 1} /><span className="tag"><i />CAM-{n}</span></div>
+          ))}
         </div>
-      </Section>
+      </div>
+    </Card>
+  )
+}
 
-      <Section id="sec-audience" title="Audience" sub="Individuals, not groups. Faces are never stored, only the predicted gender.">
-        <div className="grid">
-          <Card cls="s5" i={0}><div className="ch"><div><h3>Male / Female ratio</h3><p>Male % = male ÷ (male + female)</p></div></div>
-            <div className="big2"><div><div className="n"><Num v={P(t.male,mf)} fmt={pf}/></div><div className="l"><i className="sw" style={{background:'var(--c1)',margin:0}}/>Male</div></div>
-              <div><div className="n"><Num v={P(t.female,mf)} fmt={pf}/></div><div className="l"><i className="sw" style={{background:'var(--c2)',margin:0}}/>Female</div></div></div>
-            <div className="stk" key={aKey}>{gp.map(([n,v,c],i)=><i key={n} className="growx" title={n} style={{width:v/tot*100+'%',background:c,animationDelay:i*90+'ms'}}/>)}</div>
-            <div className="legend" style={{marginTop:14,gap:'8px 18px'}}>{gp.map(([n,v,c])=><span key={n}><i style={{background:c}}/>{n} <b style={{color:'var(--ink)'}}>{N(v)}</b> · {(v/tot*100).toFixed(1)}%</span>)}</div>
-          </Card>
-          <Card cls="s7" i={1}><div className="ch"><div><h3>{single?'Gender mix by hour':'Gender mix by day'}</h3><p>Share of male and female counts</p></div>
-            <div className="legend">{gp.map(([n,,c])=><span key={n}><i style={{background:c}}/>{n}</span>)}</div></div>
-            <StackChart key={aKey} labels={single?gs.map(g=>hShort(g.h)):cur.days.map(d=>fmtD(d.date))} aria="Gender mix" series={[['male','var(--c1)'],['female','var(--c2)']].map(([k,c])=>({values:frac(k),color:c}))}
-              tips={gs.map((g,i)=><><div className="t">{tips[i]}</div>{[['var(--c1)','Male','male'],['var(--c2)','Female','female']].map(([c,n,k])=><Row key={k} c={c} n={n} v={N(g[k])+' · '+pf(P(g[k],g.male+g.female))}/>)}</>)}/></Card>
+function Status() {
+  const r = 78, C = 2 * Math.PI * r, sweep = 0.75
+  return (
+    <Card icon={ClipboardList} title="Real-time Store Status">
+      <div className="status">
+        <div className="gauge">
+          <svg viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r={r} fill="none" stroke="#e3ebeb" strokeWidth="18" strokeLinecap="round"
+              strokeDasharray={`${C * sweep} ${C}`} transform="rotate(135 100 100)" />
+            <circle cx="100" cy="100" r={r} fill="none" stroke="#12a79d" strokeWidth="18" strokeLinecap="round"
+              strokeDasharray={`${C * sweep * 0.505} ${C}`} transform="rotate(135 100 100)" />
+          </svg>
+          <div className="c">
+            <UsersThree size={26} color={T.teal} strokeWidth={2.2} />
+            <b>404</b><span>Inside Now</span><small>(Capacity: 800)</small>
+          </div>
         </div>
-      </Section>
+        <div className="srows">
+          <div className="srow"><UsersRound size={19} /><div className="lab">Store Occupancy<div className="bar"><i style={{ width: '50.5%' }} /></div></div><b>50.5%</b></div>
+          <div className="srow"><User size={19} /><div className="lab">Available Capacity</div><b>396</b></div>
+          <div className="srow"><Layers size={19} /><div className="lab">Active Zones</div><b>4 / 4</b></div>
+          <div className="srow"><Video size={19} /><div className="lab">Cameras Online</div><b>4 / 4</b></div>
+        </div>
+      </div>
+    </Card>
+  )
+}
 
-      {can(user,'timings:view')&&<Timing cur={cur} aKey={aKey} user={user}/>}
-      <Access user={user}/>
-      {can(user,'reports:view')&&<Report cur={cur} range={range} user={user}/>}
-      <footer>Demo data and role permissions for presentation only. Live access must be enforced by the backend.</footer>
-    </main>
-    {tip&&<div className="tip" role="tooltip" style={{...px,top:tip.y>140?tip.y-12:tip.y+18,transform:tip.y>140?'translateY(-100%)':'none'}}>{tip.c}</div>}
-  </div></TipCtx.Provider>;
+function Alerts() {
+  const list = [
+    ['#ffe9c7', '#e88a00', UsersThree, 'High Footfall', '70% higher than average (10 AM – 11 AM)', '5 min ago'],
+    ['#dcebfb', '#2b6cc4', Clock, 'Long Stay Customers', '28 customers stayed > 30 mins', '12 min ago'],
+    ['#e6ddf8', T.purple, UsersThree, 'Crowd Build-up', 'Zone 2 footfall increased by 60%', '18 min ago'],
+  ]
+  return (
+    <Card icon={Handshake} title="Alerts & Insights" extra={<More />}>
+      <div className="alerts">
+        {list.map(([bg, fg, Icon, t, s, time]) => (
+          <div key={t} className="al">
+            <div className="i" style={{ background: bg, color: fg }}><Icon size={20} strokeWidth={2.2} /></div>
+            <div className="t"><b>{t}</b><small>{s}</small></div>
+            <time>{time}</time>
+          </div>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+/* ---------- row 3 ---------- */
+const HOURS = ['10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM', '6 PM', '7 PM', '8 PM']
+const WALK_IN = [1.2, 3.2, 5.6, 9.3, 6.6, 3.4, 2.5, 2.2, 2.6, 2.3, 1.9]
+const WALK_OUT = [0.9, 1.9, 3.3, 5.4, 4.6, 3.2, 2.3, 2.0, 2.2, 2.1, 2.0]
+
+function Trend() {
+  const [hov, setHov] = useState(null)
+  // Plot in a 100x100 box stretched to the card, so it always fits whatever the screen or zoom.
+  const n = HOURS.length
+  const x = i => (i / (n - 1)) * 100
+  const y = v => 100 * (1 - v / 10)
+  const line = d => d.map((v, i) => {
+    if (!i) return `M${x(i)} ${y(v)}`
+    const cx = (x(i - 1) + x(i)) / 2
+    return `C${cx} ${y(d[i - 1])} ${cx} ${y(v)} ${x(i)} ${y(v)}`
+  }).join('')
+  const area = d => `${line(d)} L100 100 L0 100Z`
+  return (
+    <Card icon={ChartColumn} title="Footfall Trend"
+      extra={<span className="leg"><span><i style={{ background: T.teal }} />Walk-In</span><span><i style={{ background: T.orange }} />Walk-Out</span></span>}>
+      <div className="trend">
+        <div className="yax">{[10, 8, 6, 4, 2, 0].map(v => <span key={v}>{v ? `${v}K` : 0}</span>)}</div>
+        <div className="plot" onMouseLeave={() => setHov(null)}>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={T.teal} stopOpacity=".28" /><stop offset="1" stopColor={T.teal} stopOpacity="0" /></linearGradient>
+              <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={T.orange} stopOpacity=".28" /><stop offset="1" stopColor={T.orange} stopOpacity="0" /></linearGradient>
+            </defs>
+            <path d={area(WALK_IN)} fill="url(#ga)" />
+            <path d={area(WALK_OUT)} fill="url(#gb)" />
+            <path d={line(WALK_IN)} fill="none" stroke={T.teal} strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
+            <path d={line(WALK_OUT)} fill="none" stroke={T.orange} strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
+            {hov !== null && <line x1={x(hov)} x2={x(hov)} y1="0" y2="100" stroke="#9fb4b6" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
+            {HOURS.map((t, i) => (
+              <rect key={t} x={x(i) - 50 / (n - 1)} y="0" width={100 / (n - 1)} height="100" fill="transparent" onMouseEnter={() => setHov(i)} />
+            ))}
+          </svg>
+          {hov !== null && (
+            <>
+              <i className="pt" style={{ left: `${x(hov)}%`, top: `${y(WALK_IN[hov])}%`, background: T.teal }} />
+              <i className="pt" style={{ left: `${x(hov)}%`, top: `${y(WALK_OUT[hov])}%`, background: T.orange }} />
+              <div className={`tip ${hov > 6 ? 'flip' : ''}`} style={{ left: `${x(hov)}%` }}>
+                <b>{HOURS[hov]}</b>
+                <span style={{ color: '#7fe0d8' }}>Walk-In: {Math.round(WALK_IN[hov] * 1000).toLocaleString()}</span>
+                <span style={{ color: '#ffc86b' }}>Walk-Out: {Math.round(WALK_OUT[hov] * 1000).toLocaleString()}</span>
+              </div>
+            </>
+          )}
+        </div>
+        <div className="xax">{HOURS.map(t => <span key={t}>{t}</span>)}</div>
+      </div>
+    </Card>
+  )
+}
+
+const HEAT_HOURS = ['10a', '11a', '12p', '1p', '2p', '3p', '4p', '5p', '6p', '7p', '8p']
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const PROFILE = [0.42, 0.55, 0.7, 0.95, 0.7, 0.45, 0.4, 0.5, 0.85, 0.55, 0.35]
+const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`
+const heatColor = v => (v < 0.5 ? mix([225, 246, 242], [115, 205, 194], v / 0.5) : mix([115, 205, 194], [10, 94, 90], (v - 0.5) / 0.5))
+const heatValue = (r, c) => {
+  const s = Math.sin(r * 12.9898 + c * 78.233) * 43758.5453
+  const rnd = s - Math.floor(s)
+  const dayBoost = [0, -0.08, 0.04, 0.08, 0.12, 0.2, 0.1][r]
+  return Math.max(0.04, Math.min(1, PROFILE[c] * (0.3 + 1.05 * rnd) + dayBoost))
+}
+
+function Heatmap() {
+  return (
+    <Card icon={CalendarDays} title="Hourly Footfall Heatmap">
+      <div className="heat">
+        <div />
+        {HEAT_HOURS.map(hh => <div key={hh} className="hh">{hh}</div>)}
+        {DAYS.map((d, r) => [
+          <div key={d} className="dd">{d}</div>,
+          ...HEAT_HOURS.map((hh, c) => {
+            const v = heatValue(r, c)
+            return <div key={d + hh} className="cell" style={{ background: heatColor(v) }} title={`${d} ${hh}: ${Math.round(v * 1000)} visitors`} />
+          }),
+        ])}
+      </div>
+      <div className="hscale">Low<i />High</div>
+    </Card>
+  )
+}
+
+function Zones() {
+  const zones = [['Zone 1 – Entrance', 3420, 35], ['Zone 2 – Mobiles', 2355, 24], ['Zone 3 – Accessories', 1697, 17], ['Zone 4 – Service', 1384, 14], ['Others', 984, 10]]
+  return (
+    <Card icon={MapPin} title="Zone-wise Footfall">
+      <div className="zones">
+        {zones.map(([name, v, p]) => (
+          <div key={name} className="zrow">
+            <span className="zn">{name}</span>
+            <div className="zb"><i style={{ width: `${(v / 3420) * 100}%` }} /></div>
+            <b>{v.toLocaleString()}</b>
+            <span className="zp">{p}%</span>
+          </div>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+/* ---------- row 4 ---------- */
+function Behaviour() {
+  return (
+    <Card icon={Hourglass} title="Visit Behaviour">
+      <div className="donutw">
+        <Donut bg={T.orange} width={15} segs={[[T.teal, 0.444]]}>
+          <b className="big">44.4%</b><small>Stayed ≥ 5 min</small>
+        </Donut>
+        <div className="legend">
+          <div className="lr"><span className="sw" style={{ background: T.teal }} />Stay ≥ 5 min<b>44.4%</b></div>
+          <div className="lr"><span className="sw" style={{ background: T.orange }} />Bounce &lt; 5 min<b>55.6%</b></div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function Funnel() {
+  return (
+    <Card icon={Filter} title="Conversion Funnel">
+      <div className="donutw">
+        <svg className="funnel" viewBox="0 0 100 96" aria-hidden="true">
+          <path d="M2 2h96l-9 28H11z" fill="#12a79d" />
+          <path d="M13 34h74l-8 26H21z" fill="#7fd5cb" />
+          <path d="M23 64h54l-9 22q-3 8-12 8H44q-9 0-12-8z" fill={T.orange} />
+        </svg>
+        <div className="legend">
+          <div className="lr"><span className="sw" style={{ background: T.teal }} />Total Visitors<b>9,842</b></div>
+          <div className="lr"><span className="sw" style={{ background: T.mint }} />Engaged (Interest)<b>4,923</b><span className="pill">50.0%</span></div>
+          <div className="lr"><span className="sw" style={{ background: T.orange }} />Converted (Action)<b>4,365</b><span className="pill">44.4%</span></div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function Audience() {
+  return (
+    <Card icon={UsersThree} title="Audience">
+      <div className="donutw">
+        <Donut bg={T.gray} width={20} segs={[[T.teal, 0.444]]}><UsersThree size={30} color={T.teal} strokeWidth={2.2} /></Donut>
+        <div className="legend">
+          <div className="lr"><span className="sw" style={{ background: T.teal }} />Male<b>44.4%</b></div>
+          <div className="lr"><span className="sw" style={{ background: T.pink }} />Female<b>0.0%</b></div>
+          <div className="lr"><span className="sw" style={{ background: '#b9c3c8' }} />Unknown<b>55.6%</b></div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function TimeByZone() {
+  const rows = [['Zone 1 – Entrance', '6m 12s', 44], ['Zone 2 – Mobiles', '12m 08s', 86], ['Zone 3 – Accessories', '9m 26s', 67], ['Zone 4 – Service', '14m 03s', 100]]
+  return (
+    <Card icon={Clock} title="Avg. Time by Zone">
+      <div className="zt-list">
+        {rows.map(([name, t, p]) => (
+          <div key={name} className="zt">
+            <span className="ztn">{name}</span>
+            <div className="ztb"><i style={{ width: `${p}%` }} /><b>{t}</b></div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+/* ---------- row 5 ---------- */
+function Performance() {
+  const rows = [
+    ['Celekt 1 - Mathapur', '9,842', '44.4%', '10m 24s', 50.5, true],
+    ['Celekt 2 - Gachibowli', '8,164', '41.2%', '9m 48s', 42.1],
+    ['Celekt 3 - Kondapur', '7,532', '38.7%', '8m 56s', 39.5],
+  ]
+  return (
+    <Card icon={Store} title="Store Performance" sub="(Multi-Store)" extra={<More />}>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Store</th><th>Walk-In</th><th>Conversion</th><th>Avg. Stay</th><th>Occupancy</th></tr></thead>
+          <tbody>
+            {rows.map(([n, w, c, s, o, cur]) => (
+              <tr key={n} className={cur ? 'cur' : ''}>
+                <td><span className={`sdot ${cur ? 'on' : ''}`} />{n}</td>
+                <td>{w}</td><td>{c}</td><td>{s}</td>
+                <td><div className="occ"><div className="bar"><i style={{ width: `${o}%` }} /></div>{o}%</div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  )
+}
+
+function Busiest() {
+  const rows = [['10 AM – 11 AM', '6,894', '(70% of total)'], ['12 PM – 1 PM', '5,321', '(54%)'], ['11 AM – 12 PM', '4,987', '(51%)']]
+  return (
+    <Card icon={ChartNoAxesColumn} title="Busiest Hours">
+      <div className="bh-list">
+        {rows.map(([h, v, p], i) => (
+          <div key={h} className={`bh m${i}`}>
+            <span className="medal">{i === 0 ? <Crown size={14} fill="#fff" strokeWidth={2} /> : i + 1}</span>
+            {h}<b>{v}</b><small>{p}</small>
+          </div>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+function Summary() {
+  const tiles = [
+    ['s1', UsersThree, '9,842', 'Total Walk-In', <Up>+12.5%</Up>],
+    ['s2', LogOut, '9,438', 'Total Walk-Out', <Down>-11.1%</Down>],
+    ['s3', Target, '44.4%', 'Conversion', <Up>+5.6 pp</Up>],
+    ['s4', Clock, '10m 24s', 'Avg. Stay Time', <Down>-1m 12s</Down>],
+  ]
+  return (
+    <Card icon={CalendarDays} title="Daily Summary">
+      <div className="sum">
+        {tiles.map(([cls, Icon, v, l, d]) => (
+          <div key={l} className={cls}><Icon size={24} strokeWidth={2.2} /><b>{v}</b><small>{l}</small>{d}</div>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+/* ---------- page ---------- */
+export default function App() {
+  useFitToScreen()
+  const [menuOpen, setMenuOpen] = useState(false)
+  return (
+    <>
+      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
+      {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
+      <main>
+        <svg className="top-waves" viewBox="0 0 1400 140" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 70 C260 0 460 130 720 60 S1160 0 1400 50 V0 H0Z" fill="#cdeeea" opacity=".7" />
+          <path d="M0 35 C300 100 540 0 840 45 S1210 95 1400 15 V0 H0Z" fill="#b9e7e1" opacity=".45" />
+        </svg>
+        <Header onMenu={() => setMenuOpen(true)} />
+        <Kpis />
+        <div className="row r2"><Cameras /><Status /><Alerts /></div>
+        <div className="row r3"><Trend /><Heatmap /><Zones /></div>
+        <div className="row r4"><Behaviour /><Funnel /><Audience /><TimeByZone /></div>
+        <div className="row r5"><Performance /><Busiest /><Summary /></div>
+      </main>
+    </>
+  )
 }
